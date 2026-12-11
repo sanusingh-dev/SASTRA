@@ -562,6 +562,22 @@ def emergency_view(health_id: str):
     )
 
 
+@app.route("/admin-view")
+def admin_view():
+    if request.args.get("key") != "sastra123":
+        return "Unauthorized! Add ?key=sastra123 in URL", 403
+    with get_db_connection() as conn:
+        patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
+        reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
+        logs = [dict(r) for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC").fetchall()]
+    return jsonify({
+        "total_patients": len(patients),
+        "patients": patients,
+        "uploaded_reports": reports,
+        "scan_logs": logs
+    })
+
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True, threaded=True)
