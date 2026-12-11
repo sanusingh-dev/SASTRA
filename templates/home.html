@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediAI Emergency Pass — Dual-Portal Healthcare Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased flex flex-col justify-between">
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-red-600/30">
+          +
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">MediAI Emergency Pass</h1>
+          <p class="text-xs text-slate-400">Dual-Portal Healthcare Vault &amp; Zero-Login Crisis Triage</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 self-start sm:self-auto">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-slate-300">QR Host:</span>
+        <code class="text-emerald-300 font-mono font-semibold">http://{{ local_ip }}:5000</code>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 w-full">
+    <!-- Hero -->
+    <section class="text-center max-w-3xl mx-auto space-y-4">
+      <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-3.5 py-1.5 rounded-full">
+        Strictly Isolated • Biometric &amp; PIN Protected • Gemini AI Powered
+      </span>
+      <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+        Choose Your Healthcare Portal
+      </h2>
+      <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
+        Every patient receives an isolated <span class="text-white font-semibold">MEDI-XXXX</span> Health Vault, AI-analyzed medical report gallery, and an instant zero-login Emergency QR Pass for paramedics.
+      </p>
+    </section>
+
+    <!-- Role Selection Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+      <!-- Card 1: Patient Health Vault -->
+      <a
+        href="{{ url_for('patient_portal') }}"
+        class="group relative bg-slate-900 border-2 border-slate-800 hover:border-red-500 rounded-3xl p-7 sm:p-8 shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden"
+      >
+        <div class="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-red-600/10 blur-2xl group-hover:bg-red-600/20 transition"></div>
+        <div class="space-y-4 relative">
+          <div class="flex items-center justify-between">
+            <div class="w-14 h-14 rounded-2xl bg-red-600/15 border border-red-500/40 flex items-center justify-center text-3xl">
+              🛡️
+            </div>
+            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-red-950/80 border border-red-700/60 text-red-300">
+              Private Session Vault
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-2xl font-black text-white group-hover:text-red-300 transition">
+              Patient Health Vault
+            </h3>
+            <p class="text-sm text-slate-400 mt-2 leading-relaxed">
+              Register for a unique <strong class="text-slate-200">MEDI-XXXX Health ID</strong> with Gemini AI prescription extraction, upload lab/scan report photos, download your QR Lock-Screen Pass, and monitor who viewed your profile.
+            </p>
+          </div>
+
+          <ul class="space-y-2 text-xs text-slate-300 pt-1">
+            <li class="flex items-center gap-2">
+              <span class="text-emerald-400 font-bold">✓</span> Login via Unique Health ID + PIN or Thumbprint
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-emerald-400 font-bold">✓</span> Multi-Image Medical Reports Vault with AI Summaries
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-emerald-400 font-bold">✓</span> Live Privacy Audit Log (Doctor &amp; QR Scans)
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-bold text-red-400 group-hover:text-red-300">
+          <span>Enter Patient Health Vault</span>
+          <span class="text-lg group-hover:translate-x-1 transition-transform">→</span>
+        </div>
+      </a>
+
+      <!-- Card 2: Doctor Clinical Portal -->
+      <a
+        href="{{ url_for('doctor_portal') }}"
+        class="group relative bg-slate-900 border-2 border-slate-800 hover:border-sky-500 rounded-3xl p-7 sm:p-8 shadow-2xl transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden"
+      >
+        <div class="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-sky-500/10 blur-2xl group-hover:bg-sky-500/20 transition"></div>
+        <div class="space-y-4 relative">
+          <div class="flex items-center justify-between">
+            <div class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-3xl">
+              🩺
+            </div>
+            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-sky-950/80 border border-sky-700/60 text-sky-300">
+              Hospital / Physician
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-2xl font-black text-white group-hover:text-sky-300 transition">
+              Doctor Clinical Portal
+            </h3>
+            <p class="text-sm text-slate-400 mt-2 leading-relaxed">
+              Dedicated hospital interface to unlock a specific patient's complete clinical history, medications, AI red-flag alerts, and high-resolution medical report gallery via <strong class="text-slate-200">Health ID + Biometric Thumbprint</strong>.
+            </p>
+          </div>
+
+          <ul class="space-y-2 text-xs text-slate-300 pt-1">
+            <li class="flex items-center gap-2">
+              <span class="text-sky-400 font-bold">✓</span> WebAuthn / Animated Biometric Thumbprint Verification
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-sky-400 font-bold">✓</span> Full Report Image Gallery with Click-to-Zoom Modal
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-sky-400 font-bold">✓</span> Automatically Logged in Patient Privacy Audit Trail
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-bold text-sky-400 group-hover:text-sky-300">
+          <span>Open Doctor Clinical Portal</span>
+          <span class="text-lg group-hover:translate-x-1 transition-transform">→</span>
+        </div>
+      </a>
+    </section>
+
+    <!-- Architecture Strip -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+      <div class="space-y-1">
+        <div class="font-bold text-white uppercase tracking-wider">1. Strict Session Isolation</div>
+        <p class="text-slate-400">Logged-in patients only query their own <code class="text-slate-200">health_id</code> rows across <code class="text-slate-200">patients</code>, <code class="text-slate-200">medical_reports</code>, and <code class="text-slate-200">audit_logs</code>.</p>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-white uppercase tracking-wider">2. Biometric Clinical Gate</div>
+        <p class="text-slate-400">Doctors cannot browse patient lists—access requires an exact <code class="text-slate-200">MEDI-XXXX</code> ID plus biometric verification.</p>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-white uppercase tracking-wider">3. Zero-Login QR Triage</div>
+        <p class="text-slate-400">Scanning <code class="text-slate-200">/emergency/&lt;health_id&gt;</code> gives paramedics 5-second Tier 1 alerts &amp; Hindi voice playback while keeping Tier 2 PIN-locked.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-900 py-5 text-center text-xs text-slate-500">
+    MediAI Emergency Pass • Built with Flask, SQLite &amp; Gemini AI
+  </footer>
+</body>
+</html>

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EMERGENCY PROFILE — {{ profile.full_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+{% set alert_items = alerts if alerts is defined else profile.alerts_list %}
+<body class="bg-black text-white min-h-screen antialiased pb-28 sm:pb-12">
+  <!-- High-Contrast 5-Second Emergency Header -->
+  <header class="bg-red-600 text-white border-b-4 border-white sticky top-0 z-30 shadow-2xl">
+    <div class="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+          <p class="text-[11px] font-black uppercase tracking-widest text-red-100">
+            SOS • {{ profile.health_id }} • ZERO-LOGIN ACCESS
+          </p>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight leading-tight truncate mt-0.5">
+          {{ profile.full_name }}
+        </h1>
+      </div>
+
+      <!-- Extra-Bold Blood Group Badge -->
+      <div class="bg-white text-black px-5 py-2.5 rounded-2xl border-4 border-black ring-4 ring-white/40 text-center shrink-0 shadow-xl">
+        <div class="text-[10px] font-black uppercase tracking-widest text-red-600">BLOOD GROUP</div>
+        <div class="text-3xl sm:text-4xl font-black leading-none tracking-tight">{{ profile.blood_group }}</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+    <!-- Tier 1: Critical Allergies Banner -->
+    <section class="bg-white text-black rounded-2xl border-4 border-red-600 p-4 shadow-xl">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span class="text-xs font-black uppercase tracking-widest text-red-600">
+          ⚠ Critical Allergies (Tier 1 • Immediate)
+        </span>
+        <span class="text-[10px] font-black px-2 py-0.5 rounded bg-red-600 text-white">VERIFY FIRST</span>
+      </div>
+      <p class="text-lg sm:text-xl font-black leading-snug">
+        {{ profile.allergies or "None reported" }}
+      </p>
+    </section>
+
+    <!-- AI Critical Triage Alerts (Pulse-Animated Top Alert) -->
+    <section class="bg-neutral-950 border-2 border-red-600 rounded-2xl p-4 space-y-3 shadow-lg shadow-red-950/40">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-3 w-3">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-3 w-3 bg-red-600"></span>
+          </span>
+          <h2 class="text-sm font-black uppercase tracking-wider text-red-500">
+            AI Critical Triage Alerts
+          </h2>
+        </div>
+        <span class="text-[11px] font-black px-2.5 py-0.5 rounded bg-red-600 text-white animate-pulse">
+          PARAMEDIC BRIEF
+        </span>
+      </div>
+
+      {% if alert_items %}
+        <ul class="space-y-2.5">
+          {% for alert in alert_items %}
+            <li class="rounded-xl px-3.5 py-3 text-sm font-bold text-white flex items-start gap-3
+              {% if loop.first %}bg-red-950/70 border-2 border-red-500 shadow-md shadow-red-600/20 animate-pulse
+              {% else %}bg-black border border-red-500/70{% endif %}">
+              <span class="w-6 h-6 rounded-full bg-red-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                {{ loop.index }}
+              </span>
+              <span class="leading-snug">{{ alert }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-neutral-300">No critical alerts recorded.</p>
+      {% endif %}
+    </section>
+
+    <!-- Bilingual Responder Summary (English / Hindi / Side-by-Side) + Voice Reader -->
+    <section class="bg-neutral-950 border-2 border-white rounded-2xl p-4 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-black uppercase tracking-wider text-white">
+            Bilingual Triage Summary
+          </h2>
+          <p class="text-[11px] text-neutral-400">Instant switch for English &amp; Hindi responders</p>
+        </div>
+
+        <!-- Language Mode Toggle Tabs -->
+        <div class="inline-flex rounded-xl bg-black border border-neutral-700 p-1 self-start sm:self-auto" role="tablist">
+          <button
+            type="button"
+            data-lang-mode="hindi"
+            class="lang-tab px-3 py-1.5 rounded-lg text-xs font-black bg-white text-black transition"
+          >
+            हिंदी (Hindi)
+          </button>
+          <button
+            type="button"
+            data-lang-mode="english"
+            class="lang-tab px-3 py-1.5 rounded-lg text-xs font-black text-neutral-300 hover:text-white transition"
+          >
+            English
+          </button>
+          <button
+            type="button"
+            data-lang-mode="both"
+            class="lang-tab px-3 py-1.5 rounded-lg text-xs font-black text-neutral-300 hover:text-white transition"
+          >
+            Side-by-Side
+          </button>
+        </div>
+      </div>
+
+      <div id="bilingualGrid" class="grid grid-cols-1 gap-3">
+        <!-- Hindi Panel -->
+        <div id="hindiPanel" class="bg-black border border-neutral-800 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wider text-red-400">Hindi Summary (भारत)</span>
+            <span class="text-[10px] font-mono text-neutral-400">hi-IN</span>
+          </div>
+          <p id="hindiText" class="text-base sm:text-lg font-bold leading-relaxed text-white">
+            {{ profile.hindi_summary }}
+          </p>
+        </div>
+
+        <!-- English Panel -->
+        <div id="englishPanel" class="hidden bg-black border border-neutral-800 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wider text-white">English Responder Summary</span>
+            <span class="text-[10px] font-mono text-neutral-400">en-US</span>
+          </div>
+          <p class="text-sm sm:text-base font-semibold leading-relaxed text-neutral-100">
+            Patient <strong>{{ profile.full_name }}</strong> has Blood Group <strong class="text-red-400">{{ profile.blood_group }}</strong>.
+            Reported allergies: <strong>{{ profile.allergies or "None reported" }}</strong>.
+            {% if alert_items %}
+              Priority warnings: {{ alert_items | join("; ") }}.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      <!-- Hindi Web Speech Voice Reader Button with Pulsing Feedback -->
+      <button
+        id="speakHindiBtn"
+        type="button"
+        class="w-full py-3.5 px-4 rounded-xl bg-white text-black hover:bg-neutral-200 font-black text-sm uppercase tracking-wide transition flex items-center justify-center gap-2.5 border-2 border-transparent"
+      >
+        <span id="speakIconWrap" class="relative inline-flex items-center justify-center">
+          <span id="speakPulseRing" class="hidden absolute inline-flex h-7 w-7 rounded-full bg-red-500 opacity-60 animate-ping"></span>
+          <span id="speakSpeakerIcon" class="relative text-lg">🔊</span>
+        </span>
+        <span id="speakBtnLabel">Speak Aloud in Hindi (हिंदी में सुनें)</span>
+      </button>
+      <p id="speechFallback" class="hidden text-xs text-red-400 font-semibold"></p>
+    </section>
+
+    <!-- One-Tap Emergency Actions -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% if profile.contact_phone %}
+        <a
+          href="tel:{{ profile.contact_phone }}"
+          class="flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white border-2 border-white font-black transition shadow-lg"
+        >
+          <span class="text-xs uppercase tracking-wider text-red-100">📞 1-Tap Emergency Call</span>
+          <span class="text-base mt-0.5">{{ profile.contact_name or "Emergency Contact" }}</span>
+          <span class="text-sm font-mono">{{ profile.contact_phone }}</span>
+        </a>
+      {% else %}
+        <a
+          href="tel:112"
+          class="flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white border-2 border-white font-black transition shadow-lg"
+        >
+          <span class="text-xs uppercase tracking-wider text-red-100">📞 1-Tap Emergency Call</span>
+          <span class="text-base mt-0.5">National Emergency Helpline</span>
+          <span class="text-sm font-mono">112</span>
+        </a>
+      {% endif %}
+
+      <button
+        id="sosSmsBtn"
+        type="button"
+        class="flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-black hover:bg-neutral-900 text-white border-2 border-red-500 font-black transition shadow-lg"
+      >
+        <span class="text-xs uppercase tracking-wider text-red-400">📍 Live Geolocation Alert</span>
+        <span id="sosBtnTitle" class="text-base mt-0.5">Send Automated GPS + SOS SMS</span>
+        <span class="text-[11px] font-normal text-neutral-300 mt-0.5">Fetches coordinates &amp; notifies ICE</span>
+      </button>
+    </section>
+
+    <!-- Tier 2 Medical Records (Doctor PIN Unlock) -->
+    <section class="bg-neutral-950 border-2 border-white rounded-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-black uppercase tracking-wider text-white">
+          Tier 2 Medical Records
+        </h2>
+        {% if unlocked %}
+          <span class="text-[11px] font-black px-2.5 py-0.5 rounded bg-white text-black">UNLOCKED</span>
+        {% else %}
+          <span class="text-[11px] font-black px-2.5 py-0.5 rounded bg-red-600 text-white">PIN LOCKED</span>
+        {% endif %}
+      </div>
+
+      {% if unlocked %}
+        <div class="space-y-3">
+          <div class="bg-black border border-neutral-700 rounded-xl p-3.5">
+            <div class="text-xs font-black uppercase tracking-wider text-red-400 mb-1">Current Medications</div>
+            <p class="text-sm font-semibold text-white whitespace-pre-line">{{ profile.medications or "None reported" }}</p>
+          </div>
+          <div class="bg-black border border-neutral-700 rounded-xl p-3.5">
+            <div class="text-xs font-black uppercase tracking-wider text-red-400 mb-1">Chronic Conditions</div>
+            <p class="text-sm font-semibold text-white whitespace-pre-line">{{ profile.conditions or "None reported" }}</p>
+          </div>
+        </div>
+      {% else %}
+        <p class="text-xs text-neutral-300">
+          Enter the Doctor PIN to unlock full active medications and chronic conditions history.
+        </p>
+        {% if pin_error %}
+          <div class="bg-red-600 text-white text-xs font-bold rounded-xl px-3 py-2.5">
+            {{ pin_error }}
+          </div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('emergency_view', health_id=profile.health_id) }}" class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            name="pin_code"
+            type="password"
+            inputmode="numeric"
+            required
+            placeholder="Enter Doctor PIN"
+            class="flex-1 rounded-xl bg-black border-2 border-white focus:border-red-500 focus:outline-none px-4 py-3 text-base font-mono text-white placeholder-neutral-500"
+          />
+          <button
+            type="submit"
+            class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-sm uppercase tracking-wide border-2 border-white transition"
+          >
+            Unlock Records
+          </button>
+        </form>
+      {% endif %}
+    </section>
+
+    <footer class="text-center pt-2">
+      <a href="{{ url_for('home') }}" class="text-xs font-semibold text-neutral-400 hover:text-white underline">
+        ← Return to Healthcare Role Portal
+      </a>
+    </footer>
+  </main>
+
+  <!-- Pinned Mobile 1-Tap Emergency Call Bar -->
+  <div class="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-black/95 backdrop-blur border-t-2 border-red-600 px-3 py-2.5 shadow-2xl">
+    <div class="flex items-center gap-2">
+      {% if profile.contact_phone %}
+        <a
+          href="tel:{{ profile.contact_phone }}"
+          class="flex-1 py-3 px-4 rounded-xl bg-red-600 active:bg-red-500 text-white font-black text-sm text-center border-2 border-white shadow-lg flex items-center justify-center gap-2"
+        >
+          <span>📞</span>
+          <span>1-TAP EMERGENCY CALL ({{ profile.contact_name or "ICE" }})</span>
+        </a>
+      {% else %}
+        <a
+          href="tel:112"
+          class="flex-1 py-3 px-4 rounded-xl bg-red-600 active:bg-red-500 text-white font-black text-sm text-center border-2 border-white shadow-lg flex items-center justify-center gap-2"
+        >
+          <span>📞</span>
+          <span>1-TAP EMERGENCY CALL (112)</span>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Interactive SOS Dispatch Confirmation Modal -->
+  <div id="sosModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white text-black w-full max-w-md rounded-2xl border-4 border-red-600 shadow-2xl overflow-hidden">
+      <div class="bg-red-600 text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+          <h3 class="text-sm font-black uppercase tracking-wider">SOS SMS Dispatch Confirmed</h3>
+        </div>
+        <button type="button" id="closeSosModalBtn" class="text-white font-black text-sm px-2 py-0.5 rounded hover:bg-red-700">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs border-b border-neutral-200 pb-2">
+          <div>
+            <span class="font-bold text-neutral-500 uppercase">Recipient:</span>
+            <span id="sosRecipient" class="font-black text-black"></span>
+          </div>
+          <span id="sosTimestamp" class="font-mono text-[11px] text-neutral-600"></span>
+        </div>
+
+        <div class="bg-neutral-100 border border-neutral-300 rounded-xl p-3 space-y-1">
+          <div class="text-[10px] font-black uppercase tracking-wider text-red-600">Dispatched SMS Payload</div>
+          <p id="sosPreviewText" class="text-sm font-bold text-black break-words leading-snug"></p>
+        </div>
+
+        <div class="bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2">
+          <span id="sosGpsStatus" class="font-semibold text-neutral-700"></span>
+          <a id="sosMapLink" href="#" target="_blank" class="hidden font-black text-red-600 underline shrink-0">View Pin →</a>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <a
+            id="sosNativeLink"
+            href="#"
+            class="hidden flex-1 text-center py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wide transition"
+          >
+            Open Device SMS App
+          </a>
+          <button
+            type="button"
+            id="doneSosModalBtn"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 text-white font-black text-xs uppercase tracking-wide transition"
+          >
+            Close Confirmation
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Bilingual Toggle (Hindi / English / Side-by-Side)
+    const langTabs = document.querySelectorAll(".lang-tab");
+    const bilingualGrid = document.getElementById("bilingualGrid");
+    const hindiPanel = document.getElementById("hindiPanel");
+    const englishPanel = document.getElementById("englishPanel");
+
+    langTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const mode = tab.dataset.langMode;
+        langTabs.forEach((t) => {
+          t.className = t === tab
+            ? "lang-tab px-3 py-1.5 rounded-lg text-xs font-black bg-white text-black transition"
+            : "lang-tab px-3 py-1.5 rounded-lg text-xs font-black text-neutral-300 hover:text-white transition";
+        });
+
+        if (mode === "hindi") {
+          bilingualGrid.className = "grid grid-cols-1 gap-3";
+          hindiPanel.classList.remove("hidden");
+          englishPanel.classList.add("hidden");
+        } else if (mode === "english") {
+          bilingualGrid.className = "grid grid-cols-1 gap-3";
+          hindiPanel.classList.add("hidden");
+          englishPanel.classList.remove("hidden");
+        } else {
+          bilingualGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+          hindiPanel.classList.remove("hidden");
+          englishPanel.classList.remove("hidden");
+        }
+      });
+    });
+
+    // Web Speech API (hi-IN) with Pulsing Speaker Visual Feedback
+    const speakBtn = document.getElementById("speakHindiBtn");
+    const speakLabel = document.getElementById("speakBtnLabel");
+    const speakPulseRing = document.getElementById("speakPulseRing");
+    const speakSpeakerIcon = document.getElementById("speakSpeakerIcon");
+    const hindiText = document.getElementById("hindiText").textContent.trim();
+    const speechFallback = document.getElementById("speechFallback");
+
+    function setSpeakingUI(isSpeaking) {
+      if (isSpeaking) {
+        speakBtn.classList.remove("bg-white", "text-black", "border-transparent");
+        speakBtn.classList.add("bg-red-600", "text-white", "border-white");
+        speakPulseRing.classList.remove("hidden");
+        speakSpeakerIcon.classList.add("animate-pulse");
+        speakLabel.textContent = "Speaking Hindi Alert... (Tap to Stop)";
+      } else {
+        speakBtn.classList.add("bg-white", "text-black", "border-transparent");
+        speakBtn.classList.remove("bg-red-600", "text-white", "border-white");
+        speakPulseRing.classList.add("hidden");
+        speakSpeakerIcon.classList.remove("animate-pulse");
+        speakLabel.textContent = "Speak Aloud in Hindi (हिंदी में सुनें)";
+      }
+    }
+
+    speakBtn.addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) {
+        speechFallback.textContent = "Speech synthesis is not supported on this browser.";
+        speechFallback.classList.remove("hidden");
+        return;
+      }
+
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        setSpeakingUI(false);
+        return;
+      }
+
+      speechFallback.classList.add("hidden");
+      const utterance = new SpeechSynthesisUtterance(hindiText);
+      utterance.lang = "hi-IN";
+      utterance.rate = 0.95;
+
+      const voices = window.speechSynthesis.getVoices();
+      const hindiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("hi"));
+      if (hindiVoice) {
+        utterance.voice = hindiVoice;
+      }
+
+      utterance.onstart = () => setSpeakingUI(true);
+      utterance.onend = () => setSpeakingUI(false);
+      utterance.onerror = () => {
+        setSpeakingUI(false);
+        speechFallback.textContent = "Unable to play Hindi voice on this device.";
+        speechFallback.classList.remove("hidden");
+      };
+
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    });
+
+    // Interactive SOS Simulation Modal with Real Geolocation + Fallback
+    const sosSmsBtn = document.getElementById("sosSmsBtn");
+    const sosBtnTitle = document.getElementById("sosBtnTitle");
+    const sosModal = document.getElementById("sosModal");
+    const closeSosModalBtn = document.getElementById("closeSosModalBtn");
+    const doneSosModalBtn = document.getElementById("doneSosModalBtn");
+    const sosRecipient = document.getElementById("sosRecipient");
+    const sosTimestamp = document.getElementById("sosTimestamp");
+    const sosPreviewText = document.getElementById("sosPreviewText");
+    const sosGpsStatus = document.getElementById("sosGpsStatus");
+    const sosMapLink = document.getElementById("sosMapLink");
+    const sosNativeLink = document.getElementById("sosNativeLink");
+
+    const baseSosMessage = {{ (profile.sos_sms or ("SOS MEDICAL ALERT for " + profile.full_name + " (" + profile.blood_group + ")")) | tojson }};
+    const contactName = {{ (profile.contact_name or "Emergency Contact") | tojson }};
+    const contactPhone = {{ (profile.contact_phone or "") | tojson }};
+
+    function openSosModal(locationSuffix, gpsLabel, mapsUrl) {
+      const fullMsg = `${baseSosMessage} ${locationSuffix}`.trim();
+      sosRecipient.textContent = contactPhone ? `${contactName} (${contactPhone})` : "Emergency Services / Family";
+      sosTimestamp.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      sosPreviewText.textContent = fullMsg;
+      sosGpsStatus.textContent = gpsLabel;
+
+      if (mapsUrl) {
+        sosMapLink.href = mapsUrl;
+        sosMapLink.classList.remove("hidden");
+      } else {
+        sosMapLink.classList.add("hidden");
+      }
+
+      if (contactPhone) {
+        sosNativeLink.href = `sms:${encodeURIComponent(contactPhone)}?body=${encodeURIComponent(fullMsg)}`;
+        sosNativeLink.classList.remove("hidden");
+      } else {
+        sosNativeLink.classList.add("hidden");
+      }
+
+      sosSmsBtn.disabled = false;
+      sosBtnTitle.textContent = "Send Automated GPS + SOS SMS";
+      sosModal.classList.remove("hidden");
+    }
+
+    function closeSosModal() {
+      sosModal.classList.add("hidden");
+    }
+
+    closeSosModalBtn.addEventListener("click", closeSosModal);
+    doneSosModalBtn.addEventListener("click", closeSosModal);
+    sosModal.addEventListener("click", (e) => {
+      if (e.target === sosModal) closeSosModal();
+    });
+
+    sosSmsBtn.addEventListener("click", () => {
+      sosSmsBtn.disabled = true;
+      sosBtnTitle.textContent = "Acquiring GPS Location...";
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude.toFixed(5);
+            const lng = pos.coords.longitude.toFixed(5);
+            const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
+            openSosModal(`GPS: ${mapsUrl}`, `Live GPS Locked: ${lat}, ${lng}`, mapsUrl);
+          },
+          () => {
+            const fallbackUrl = "https://maps.google.com/?q=28.61390,77.20900";
+            openSosModal(
+              `GPS (Fallback): ${fallbackUrl}`,
+              "Simulated GPS Fallback (Location permission denied/unavailable)",
+              fallbackUrl
+            );
+          },
+          { enableHighAccuracy: true, timeout: 4000 }
+        );
+      } else {
+        const fallbackUrl = "https://maps.google.com/?q=28.61390,77.20900";
+        openSosModal(
+          `GPS (Fallback): ${fallbackUrl}`,
+          "Simulated GPS Fallback (Geolocation unsupported)",
+          fallbackUrl
+        );
+      }
+    });
+  </script>
+</body>
+</html>

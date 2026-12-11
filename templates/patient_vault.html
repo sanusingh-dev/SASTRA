@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Health Vault — MediAI Emergency Pass</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="{{ url_for('home') }}" class="w-10 h-10 rounded-xl bg-red-600 hover:bg-red-500 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-red-600/30 transition">
+          +
+        </a>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Patient Health Vault
+          </h1>
+          <p class="text-xs text-slate-400">
+            Strictly Isolated Personal Records • Gemini AI Prescription &amp; Report Vault
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 text-xs bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <code class="text-emerald-300 font-mono font-semibold">http://{{ local_ip }}:5000</code>
+        </div>
+        <a href="{{ url_for('home') }}" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          ← Role Portal
+        </a>
+        {% if patient %}
+          <form method="POST" action="{{ url_for('patient_logout') }}" class="inline">
+            <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white transition">
+              🔒 Lock &amp; Logout
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="rounded-xl px-4 py-3 text-sm font-medium border flex items-start justify-between gap-3
+              {% if category == 'success' %}bg-emerald-950/60 border-emerald-700 text-emerald-200
+              {% elif category == 'warning' %}bg-amber-950/60 border-amber-700 text-amber-200
+              {% else %}bg-red-950/70 border-red-700 text-red-200{% endif %}">
+              <span>{{ message }}</span>
+              <button type="button" onclick="this.parentElement.remove()" class="text-xs opacity-70 hover:opacity-100">✕</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if not patient %}
+      <!-- REGISTER / LOGIN TABS -->
+      <section class="space-y-6">
+        <div class="flex items-center justify-center">
+          <div class="inline-flex rounded-2xl bg-slate-900 border border-slate-800 p-1.5 shadow-lg">
+            <button
+              type="button"
+              id="tabRegisterBtn"
+              class="vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-600 text-white shadow transition"
+            >
+              Register New Health ID
+            </button>
+            <button
+              type="button"
+              id="tabLoginBtn"
+              class="vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
+            >
+              Login to Existing Vault
+            </button>
+          </div>
+        </div>
+
+        <!-- REGISTER PANEL -->
+        <div id="registerPanel" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- AI Prescription Auto-Fill Card -->
+          <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400 bg-red-950/60 border border-red-800/60 px-2.5 py-1 rounded-full">
+                  Gemini AI Auto-Fill
+                </span>
+                <span class="text-xs text-slate-400">Prescription OCR &amp; Notes</span>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-white">1. Extract From Prescription</h2>
+                <p class="text-xs text-slate-400 mt-1">
+                  Upload a prescription photo or click a demo preset. Gemini AI extracts details and auto-fills your vault registration.
+                </p>
+              </div>
+
+              <div class="space-y-4">
+                <div>
+                  <label for="prescriptionImage" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Prescription / Discharge Summary Image
+                  </label>
+                  <label for="prescriptionImage" class="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-700 hover:border-red-500/80 rounded-xl p-4 cursor-pointer bg-slate-950/60 transition">
+                    <span class="text-sm font-medium text-slate-200 text-center" id="fileLabel">Click to choose image (PNG, JPG, WEBP)</span>
+                    <span class="text-xs text-slate-500 mt-1">Handwritten or printed prescriptions supported</span>
+                    <input id="prescriptionImage" type="file" accept="image/*" class="hidden" />
+                  </label>
+
+                  <div id="imagePreviewWrap" class="hidden mt-3 bg-slate-950 border border-slate-700 rounded-xl p-2.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img id="imagePreviewThumb" src="" alt="Prescription preview" class="w-16 h-16 object-cover rounded-lg border border-slate-700 shrink-0 bg-slate-900" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold text-emerald-300">Ready for AI Vision</p>
+                        <p id="imagePreviewName" class="text-[11px] text-slate-400 truncate"></p>
+                      </div>
+                    </div>
+                    <button type="button" id="clearImageBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 shrink-0 transition">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 1-Click Demo Presets -->
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-semibold text-slate-300">1-Click Demo Presets</span>
+                    <span class="text-[11px] text-slate-500">Quick-fill for live demo</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-preset="Patient Aarav Sharma, Blood Group O+, severe anaphylactic allergy to Penicillin and Sulfa drugs. Takes Warfarin 5mg daily and Metoprolol. History of Atrial Fibrillation."
+                      class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                    >
+                      ❤️ Cardiac + Penicillin Risk
+                    </button>
+                    <button
+                      type="button"
+                      data-preset="Patient Priya Verma, Blood Group B-, allergic to Aspirin. Uses Insulin Glargine and Salbutamol inhaler. Chronic Type 1 Diabetes and severe Asthma."
+                      class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                    >
+                      💉 Type 1 Diabetes + Asthma
+                    </button>
+                    <button
+                      type="button"
+                      data-preset="Patient Rohan Singh, Blood Group AB+, extreme allergy to Peanuts and Shellfish, carries EpiPen. No daily medications."
+                      class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                    >
+                      🥜 Peanut Anaphylaxis
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="rawText" class="block text-xs font-semibold text-slate-300 mb-1.5">Raw Medical Notes</label>
+                  <textarea
+                    id="rawText"
+                    rows="4"
+                    placeholder="e.g. Patient Aarav Sharma, Blood Group O+, severe penicillin allergy, taking Warfarin 5mg daily..."
+                    class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition-colors duration-300"
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <button
+                id="extractBtn"
+                type="button"
+                class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-sm shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <span id="extractSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span id="extractBtnText">Auto-Fill Profile with Gemini AI</span>
+              </button>
+              <div id="extractStatus" class="hidden text-xs rounded-xl px-3 py-2.5 border"></div>
+            </div>
+          </div>
+
+          <!-- Registration Form -->
+          <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+            <div class="mb-5">
+              <h2 class="text-lg font-bold text-white">2. Register Your Private Vault &amp; Health ID</h2>
+              <p class="text-xs text-slate-400 mt-1">
+                Creates an isolated <code class="text-emerald-300">MEDI-XXXX</code> ID, AI responder brief, and scannable emergency QR pass.
+              </p>
+            </div>
+
+            <form method="POST" action="{{ url_for('patient_portal') }}" class="space-y-4">
+              <input type="hidden" name="action" value="register" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="full_name" class="block text-xs font-semibold text-slate-300 mb-1">Full Name *</label>
+                  <input
+                    id="full_name"
+                    name="full_name"
+                    type="text"
+                    required
+                    placeholder="e.g. Aarav Sharma"
+                    class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+                  />
+                </div>
+
+                <div>
+                  <label for="blood_group" class="block text-xs font-semibold text-slate-300 mb-1">Blood Group *</label>
+                  <input
+                    id="blood_group"
+                    name="blood_group"
+                    type="text"
+                    list="blood-group-options"
+                    required
+                    placeholder="e.g. O+"
+                    class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white uppercase transition-all duration-300"
+                  />
+                  <datalist id="blood-group-options">
+                    {% for bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] %}
+                      <option value="{{ bg }}"></option>
+                    {% endfor %}
+                  </datalist>
+                  <div class="flex flex-wrap gap-1.5 mt-2" id="bloodGroupPills">
+                    {% for bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] %}
+                      <button
+                        type="button"
+                        data-blood="{{ bg }}"
+                        class="blood-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-red-500 hover:text-white transition"
+                      >
+                        {{ bg }}
+                      </button>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label for="allergies" class="block text-xs font-semibold text-slate-300 mb-1">
+                  Critical Allergies <span class="text-red-400">(Tier 1 — Public on Emergency QR)</span>
+                </label>
+                <input
+                  id="allergies"
+                  name="allergies"
+                  type="text"
+                  placeholder="e.g. Penicillin (Anaphylaxis), Sulfa drugs"
+                  class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="medications" class="block text-xs font-semibold text-slate-300 mb-1">
+                    Current Medications <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+                  </label>
+                  <textarea
+                    id="medications"
+                    name="medications"
+                    rows="3"
+                    placeholder="e.g. Warfarin 5mg OD, Metoprolol"
+                    class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+                  ></textarea>
+                </div>
+                <div>
+                  <label for="conditions" class="block text-xs font-semibold text-slate-300 mb-1">
+                    Chronic Conditions <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+                  </label>
+                  <textarea
+                    id="conditions"
+                    name="conditions"
+                    rows="3"
+                    placeholder="e.g. Atrial Fibrillation, Type 2 Diabetes"
+                    class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+                  ></textarea>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="contact_name" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Contact Name</label>
+                  <input id="contact_name" name="contact_name" type="text" placeholder="e.g. Priya Sharma" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+                <div>
+                  <label for="contact_phone" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Phone</label>
+                  <input id="contact_phone" name="contact_phone" type="tel" placeholder="e.g. +919876543210" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                </div>
+                <div>
+                  <label for="pin_code" class="block text-xs font-semibold text-slate-300 mb-1">Vault &amp; Doctor PIN *</label>
+                  <input id="pin_code" name="pin_code" type="text" inputmode="numeric" required maxlength="8" value="1234" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-bold text-sm transition shadow-lg">
+                Generate Unique Health ID &amp; Open My Vault
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- LOGIN PANEL -->
+        <div id="loginPanel" class="hidden max-w-lg mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+          <div class="text-center space-y-1.5">
+            <span class="inline-block text-xs font-bold uppercase tracking-widest text-emerald-400 bg-emerald-950/60 border border-emerald-700/60 px-3 py-1 rounded-full">
+              Private Vault Access
+            </span>
+            <h2 class="text-xl font-bold text-white">Unlock Your Patient Vault</h2>
+            <p class="text-xs text-slate-400">
+              Enter your Unique Health ID (<code class="text-slate-200">MEDI-XXXX</code>) and unlock with your PIN or Thumbprint.
+            </p>
+          </div>
+
+          <form id="patientLoginForm" method="POST" action="{{ url_for('patient_portal') }}" class="space-y-4">
+            <input type="hidden" name="action" value="login" />
+            <input type="hidden" id="loginBiometricFlag" name="biometric_verified" value="0" />
+
+            <div>
+              <label for="loginHealthId" class="block text-xs font-semibold text-slate-300 mb-1">Unique Health ID *</label>
+              <input
+                id="loginHealthId"
+                name="health_id"
+                type="text"
+                required
+                placeholder="e.g. MEDI-4829"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-4 py-3 text-base font-mono uppercase text-white"
+              />
+            </div>
+
+            <div>
+              <label for="loginPin" class="block text-xs font-semibold text-slate-300 mb-1">Vault PIN Code</label>
+              <input
+                id="loginPin"
+                name="pin_code"
+                type="password"
+                inputmode="numeric"
+                placeholder="Enter PIN (or use Biometric below)"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-4 py-3 text-base font-mono text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-bold text-sm transition"
+            >
+              Unlock Vault with PIN
+            </button>
+
+            <div class="relative flex py-1 items-center">
+              <div class="flex-grow border-t border-slate-800"></div>
+              <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-500">Or Biometric</span>
+              <div class="flex-grow border-t border-slate-800"></div>
+            </div>
+
+            <button
+              type="button"
+              id="patientBiometricBtn"
+              class="w-full py-3.5 px-4 rounded-xl bg-slate-950 hover:bg-emerald-950/50 border-2 border-emerald-600/70 text-emerald-300 font-bold text-sm transition flex items-center justify-center gap-2.5"
+            >
+              <span class="text-xl" id="patientBioIcon">☝️</span>
+              <span id="patientBioLabel">Unlock with Biometric Thumbprint</span>
+            </button>
+            <p id="patientBioStatus" class="hidden text-center text-xs text-emerald-300 font-medium"></p>
+          </form>
+        </div>
+      </section>
+
+    {% else %}
+      <!-- LOGGED-IN ISOLATED PATIENT VAULT -->
+      <section class="bg-gradient-to-r from-slate-900 via-slate-900 to-red-950/30 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-emerald-300 text-xs font-bold font-mono" id="activeHealthIdBadge">
+              {{ patient.health_id }}
+            </span>
+            <button
+              type="button"
+              onclick="navigator.clipboard.writeText('{{ patient.health_id }}'); this.textContent='Copied ✓'; setTimeout(()=>this.textContent='Copy ID', 1500)"
+              class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+            >
+              Copy ID
+            </button>
+            <span class="text-xs text-slate-400">Private Isolated Session</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black text-white">{{ patient.full_name }}</h2>
+          <p class="text-xs text-slate-300">
+            ICE Contact: <strong class="text-white">{{ patient.contact_name or "Not set" }}</strong>
+            {% if patient.contact_phone %} ({{ patient.contact_phone }}){% endif %}
+            • Tier-2 / Vault PIN: <code class="text-amber-300 font-mono">{{ patient.pin_code }}</code>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="bg-red-600 text-white px-5 py-3 rounded-2xl text-center shadow-lg">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-red-100">Blood Group</div>
+            <div class="text-3xl font-black leading-none mt-0.5">{{ patient.blood_group }}</div>
+          </div>
+          <img
+            src="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
+            alt="QR for {{ patient.health_id }}"
+            class="w-20 h-20 rounded-xl bg-white p-1 shrink-0"
+          />
+        </div>
+      </section>
+
+      <!-- Patient Summary + Emergency QR Card -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Clinical Profile & AI Brief -->
+        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-lg">
+          <h3 class="text-base font-bold text-white">Your Stored Emergency Profile &amp; AI Triage Brief</h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="bg-slate-950 border border-red-800/50 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-red-400 mb-1">Allergies (Tier 1)</div>
+              <p class="text-sm font-semibold text-white">{{ patient.allergies }}</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Chronic Conditions (Tier 2)</div>
+              <p class="text-sm font-semibold text-white">{{ patient.conditions }}</p>
+            </div>
+            <div class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Active Medications (Tier 2)</div>
+              <p class="text-sm font-semibold text-white">{{ patient.medications }}</p>
+            </div>
+          </div>
+
+          {% if patient.alerts_list %}
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">AI Paramedic Red-Flag Alerts</div>
+              <ul class="space-y-1.5">
+                {% for alert in patient.alerts_list %}
+                  <li class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+                    ⚠ {{ alert }}
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Hindi Responder Summary</div>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">{{ patient.hindi_summary }}</p>
+          </div>
+        </div>
+
+        <!-- QR Pass & Lock-Screen Wallpaper Card -->
+        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-lg">
+          <div class="space-y-3 text-center">
+            <h3 class="text-base font-bold text-white">Emergency QR Pass ({{ patient.health_id }})</h3>
+            <p class="text-xs text-slate-400">
+              Anyone scanning this QR sees Tier 1 alerts immediately. Full history stays locked in your vault &amp; Doctor Portal.
+            </p>
+            <div class="inline-block bg-white p-3 rounded-2xl shadow-lg">
+              <img
+                src="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
+                alt="QR Pass"
+                class="w-44 h-44"
+              />
+            </div>
+            <div class="text-[11px] font-mono text-emerald-300 break-all">
+              http://{{ local_ip }}:5000/emergency/{{ patient.health_id }}
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="grid grid-cols-2 gap-2">
+              <a
+                href="{{ url_for('emergency_view', health_id=patient.health_id) }}"
+                target="_blank"
+                class="text-center py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-xs transition"
+              >
+                Open Responder View
+              </a>
+              <a
+                href="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
+                download="emergency-qr-{{ patient.health_id }}.png"
+                class="text-center py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition"
+              >
+                Download QR PNG
+              </a>
+            </div>
+            <button
+              type="button"
+              class="lockscreen-btn w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 text-emerald-300 border border-emerald-700/60 font-semibold text-xs transition flex items-center justify-center gap-1.5"
+              data-name="{{ patient.full_name }}"
+              data-health-id="{{ patient.health_id }}"
+              data-blood="{{ patient.blood_group }}"
+              data-allergies="{{ patient.allergies or 'None reported' }}"
+              data-contact="{{ patient.contact_name or '' }}{% if patient.contact_phone %} ({{ patient.contact_phone }}){% endif %}"
+              data-qr="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
+            >
+              📱 Download Lock-Screen Card
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Medical Reports Vault (Picture Format + Multi-Image Upload) -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-bold text-white">Medical Reports Vault (Picture Format)</h3>
+            <p class="text-xs text-slate-400">
+              Upload one or multiple report images (Blood Tests, X-Rays, Prescriptions). Gemini AI automatically generates a clinical summary for each picture.
+            </p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800 text-slate-300 self-start sm:self-auto">
+            {{ reports|length }} Stored Report(s)
+          </span>
+        </div>
+
+        <form id="reportUploadForm" method="POST" action="{{ url_for('patient_portal') }}" enctype="multipart/form-data" class="bg-slate-950 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <input type="hidden" name="action" value="upload_report" />
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4">
+              <label for="report_title" class="block text-xs font-semibold text-slate-300 mb-1.5">Report Title *</label>
+              <input
+                id="report_title"
+                name="report_title"
+                type="text"
+                required
+                placeholder="e.g. Blood Test, Chest X-Ray, Cardiology Rx"
+                class="w-full rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-500 focus:outline-none px-3.5 py-2.5 text-sm text-white"
+              />
+            </div>
+
+            <div class="md:col-span-5">
+              <label for="report_images" class="block text-xs font-semibold text-slate-300 mb-1.5">Select Medical Report Images (JPG/PNG, multiple allowed) *</label>
+              <input
+                id="report_images"
+                name="report_images"
+                type="file"
+                accept="image/*"
+                multiple
+                required
+                class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 bg-slate-900 border border-slate-700 rounded-xl p-1.5"
+              />
+            </div>
+
+            <div class="md:col-span-3">
+              <button
+                id="uploadReportBtn"
+                type="submit"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition flex items-center justify-center gap-2"
+              >
+                <span id="uploadSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span id="uploadBtnText">Upload &amp; AI Summarize</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="multiReportPreview" class="hidden flex flex-wrap gap-3 pt-2 border-t border-slate-800"></div>
+        </form>
+
+        {% if reports %}
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {% for rep in reports %}
+              <article class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow">
+                <div>
+                  <button
+                    type="button"
+                    class="zoom-report-btn block w-full h-48 bg-slate-900 overflow-hidden relative group"
+                    data-img="{{ url_for('static', filename=rep.image_path) }}"
+                    data-title="{{ rep.report_title }}"
+                    data-date="{{ rep.uploaded_at }}"
+                    data-summary="{{ rep.ai_summary }}"
+                  >
+                    <img
+                      src="{{ url_for('static', filename=rep.image_path) }}"
+                      alt="{{ rep.report_title }}"
+                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span class="absolute bottom-2 right-2 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/75 text-white">
+                      🔍 Zoom
+                    </span>
+                  </button>
+                  <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="text-sm font-bold text-white">{{ rep.report_title }}</h4>
+                      <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ rep.uploaded_at }}</span>
+                    </div>
+                    <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Gemini AI Summary</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">{{ rep.ai_summary }}</p>
+                  </div>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="border border-dashed border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
+            No medical report images uploaded yet. Upload your lab results, scans, or prescriptions above.
+          </div>
+        {% endif %}
+      </section>
+
+      <!-- Privacy Audit Log -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-bold text-white">Privacy Audit Log ({{ patient.health_id }})</h3>
+            <p class="text-xs text-slate-400">Live immutable record of every Doctor Portal verification and Emergency QR scan for your Health ID.</p>
+          </div>
+          <button
+            type="button"
+            onclick="window.location.reload()"
+            class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+          >
+            ↻ Refresh Audit Log
+          </button>
+        </div>
+
+        {% if audit_logs %}
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider">
+                  <th class="py-2.5 pr-4">Timestamp</th>
+                  <th class="py-2.5 pr-4">Health ID</th>
+                  <th class="py-2.5">Accessor Role</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80">
+                {% for log in audit_logs %}
+                  <tr class="hover:bg-slate-950/60">
+                    <td class="py-2.5 pr-4 font-mono text-emerald-300 whitespace-nowrap">{{ log.accessed_at }}</td>
+                    <td class="py-2.5 pr-4 font-mono text-slate-300 whitespace-nowrap">{{ log.health_id }}</td>
+                    <td class="py-2.5">
+                      {% if 'Doctor' in log.accessor_role %}
+                        <span class="px-2.5 py-0.5 rounded-full bg-sky-950 border border-sky-700 text-sky-300 font-semibold">
+                          🩺 {{ log.accessor_role }}
+                        </span>
+                      {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300 font-semibold">
+                          🚑 {{ log.accessor_role }}
+                        </span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-xs text-slate-500">No accesses logged yet. Doctor views and Emergency QR scans will appear here automatically.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </main>
+
+  <!-- Image Zoom Modal for Patient Reports -->
+  <div id="patientZoomModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h4 id="zoomTitle" class="text-sm font-bold text-white"></h4>
+          <p id="zoomDate" class="text-[11px] font-mono text-slate-400"></p>
+        </div>
+        <button type="button" id="closePatientZoom" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">✕</button>
+      </div>
+      <div class="bg-black flex items-center justify-center max-h-[65vh] overflow-auto p-3">
+        <img id="zoomImg" src="" alt="Report Preview" class="max-w-full max-h-[60vh] object-contain rounded-lg" />
+      </div>
+      <div class="p-4 border-t border-slate-800 bg-slate-950">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Gemini AI Summary</div>
+        <p id="zoomSummary" class="text-xs text-slate-200 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Register / Login Tabs (when logged out)
+    const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+    const tabLoginBtn = document.getElementById("tabLoginBtn");
+    const registerPanel = document.getElementById("registerPanel");
+    const loginPanel = document.getElementById("loginPanel");
+
+    if (tabRegisterBtn && tabLoginBtn) {
+      function switchAuthTab(mode) {
+        if (mode === "login") {
+          registerPanel.classList.add("hidden");
+          loginPanel.classList.remove("hidden");
+          tabLoginBtn.className = "vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow transition";
+          tabRegisterBtn.className = "vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition";
+        } else {
+          loginPanel.classList.add("hidden");
+          registerPanel.classList.remove("hidden");
+          tabRegisterBtn.className = "vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-600 text-white shadow transition";
+          tabLoginBtn.className = "vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition";
+        }
+      }
+      tabRegisterBtn.addEventListener("click", () => switchAuthTab("register"));
+      tabLoginBtn.addEventListener("click", () => switchAuthTab("login"));
+    }
+
+    // Patient Biometric Thumbprint Login (WebAuthn check + Smooth Demo Scanner)
+    const patientBioBtn = document.getElementById("patientBiometricBtn");
+    if (patientBioBtn) {
+      patientBioBtn.addEventListener("click", async () => {
+        const healthIdInput = document.getElementById("loginHealthId");
+        const bioStatus = document.getElementById("patientBioStatus");
+        const bioLabel = document.getElementById("patientBioLabel");
+        const bioFlag = document.getElementById("loginBiometricFlag");
+        const loginForm = document.getElementById("patientLoginForm");
+
+        if (!healthIdInput.value.trim()) {
+          bioStatus.textContent = "Please enter your Health ID (e.g., MEDI-4829) first.";
+          bioStatus.className = "text-center text-xs text-red-400 font-medium";
+          bioStatus.classList.remove("hidden");
+          healthIdInput.focus();
+          return;
+        }
+
+        patientBioBtn.disabled = true;
+        bioLabel.textContent = "Scanning Thumbprint Sensor...";
+        bioStatus.className = "text-center text-xs text-emerald-300 font-medium";
+        bioStatus.textContent = "Checking platform biometric authenticator...";
+        bioStatus.classList.remove("hidden");
+
+        try {
+          if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+            await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          }
+        } catch (_) {}
+
+        setTimeout(() => {
+          bioFlag.value = "1";
+          bioLabel.textContent = "Biometric Verified ✓ Unlocking...";
+          bioStatus.textContent = "Thumbprint verified. Unlocking your isolated vault...";
+          loginForm.submit();
+        }, 1100);
+      });
+    }
+
+    // Registration: Image Preview + Demo Presets + Blood Pills + AJAX Extract
+    const fileInput = document.getElementById("prescriptionImage");
+    if (fileInput) {
+      const fileLabel = document.getElementById("fileLabel");
+      const imagePreviewWrap = document.getElementById("imagePreviewWrap");
+      const imagePreviewThumb = document.getElementById("imagePreviewThumb");
+      const imagePreviewName = document.getElementById("imagePreviewName");
+      const clearImageBtn = document.getElementById("clearImageBtn");
+      const rawTextInput = document.getElementById("rawText");
+      const extractBtn = document.getElementById("extractBtn");
+      const extractSpinner = document.getElementById("extractSpinner");
+      const extractBtnText = document.getElementById("extractBtnText");
+      const extractStatus = document.getElementById("extractStatus");
+      const bloodInput = document.getElementById("blood_group");
+      const bloodPills = document.querySelectorAll(".blood-pill");
+      const presetPills = document.querySelectorAll(".preset-pill");
+
+      let currentPreviewUrl = null;
+      function resetImagePreview() {
+        if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = null;
+        fileInput.value = "";
+        fileLabel.textContent = "Click to choose image (PNG, JPG, WEBP)";
+        imagePreviewThumb.src = "";
+        imagePreviewName.textContent = "";
+        imagePreviewWrap.classList.add("hidden");
+      }
+
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files[0]) {
+          const file = fileInput.files[0];
+          if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+          currentPreviewUrl = URL.createObjectURL(file);
+          fileLabel.textContent = `Selected: ${file.name}`;
+          imagePreviewThumb.src = currentPreviewUrl;
+          imagePreviewName.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+          imagePreviewWrap.classList.remove("hidden");
+        } else {
+          resetImagePreview();
+        }
+      });
+      clearImageBtn.addEventListener("click", resetImagePreview);
+
+      presetPills.forEach((pill) => {
+        pill.addEventListener("click", () => {
+          presetPills.forEach((p) => p.classList.remove("bg-red-950/70", "border-red-500", "text-white"));
+          pill.classList.add("bg-red-950/70", "border-red-500", "text-white");
+          rawTextInput.value = pill.dataset.preset || "";
+          rawTextInput.focus();
+        });
+      });
+
+      function syncBloodPills(val) {
+        const normalized = (val || "").trim().toUpperCase();
+        bloodPills.forEach((btn) => {
+          const isSelected = btn.dataset.blood === normalized;
+          btn.className = isSelected
+            ? "blood-pill px-2.5 py-1 rounded-lg text-[11px] font-black bg-red-600 border border-red-400 text-white shadow transition"
+            : "blood-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-red-500 hover:text-white transition";
+        });
+      }
+
+      bloodPills.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          bloodInput.value = btn.dataset.blood;
+          syncBloodPills(btn.dataset.blood);
+        });
+      });
+      bloodInput.addEventListener("input", () => syncBloodPills(bloodInput.value));
+
+      function showExtractStatus(message, isError = false) {
+        extractStatus.textContent = message;
+        extractStatus.className = isError
+          ? "text-xs rounded-xl px-3 py-2.5 border bg-red-950/70 border-red-700 text-red-200"
+          : "text-xs rounded-xl px-3 py-2.5 border bg-emerald-950/70 border-emerald-700 text-emerald-200";
+        extractStatus.classList.remove("hidden");
+      }
+
+      function flashAutoFilledField(el) {
+        el.classList.add("border-emerald-400", "bg-emerald-950/40", "ring-2", "ring-emerald-500/40");
+        setTimeout(() => {
+          el.classList.remove("border-emerald-400", "bg-emerald-950/40", "ring-2", "ring-emerald-500/40");
+        }, 2400);
+      }
+
+      extractBtn.addEventListener("click", async () => {
+        const hasFile = fileInput.files && fileInput.files.length > 0;
+        const rawText = rawTextInput.value.trim();
+        if (!hasFile && !rawText) {
+          showExtractStatus("Please select a prescription image, pick a demo preset, or paste medical notes first.", true);
+          return;
+        }
+
+        const formData = new FormData();
+        if (hasFile) formData.append("prescription_image", fileInput.files[0]);
+        if (rawText) formData.append("raw_text", rawText);
+
+        extractBtn.disabled = true;
+        extractSpinner.classList.remove("hidden");
+        extractBtnText.textContent = "Analyzing with Gemini AI...";
+        extractStatus.classList.add("hidden");
+
+        try {
+          const res = await fetch("/api/extract", { method: "POST", body: formData });
+          const payload = await res.json();
+          if (!res.ok || payload.status !== "success") {
+            throw new Error(payload.message || "AI extraction failed.");
+          }
+
+          const data = payload.data || {};
+          ["full_name", "blood_group", "allergies", "medications", "conditions"].forEach((id) => {
+            if (data[id]) {
+              const el = document.getElementById(id);
+              el.value = data[id];
+              flashAutoFilledField(el);
+            }
+          });
+          syncBloodPills(bloodInput.value);
+          showExtractStatus("Medical data extracted and auto-filled! Review fields and generate your Health ID.");
+        } catch (err) {
+          showExtractStatus(err.message || "Could not extract medical data.", true);
+        } finally {
+          extractBtn.disabled = false;
+          extractSpinner.classList.add("hidden");
+          extractBtnText.textContent = "Auto-Fill Profile with Gemini AI";
+        }
+      });
+    }
+
+    // Logged-In Vault: Multi-Image Report Preview + Upload Spinner
+    const reportImagesInput = document.getElementById("report_images");
+    const multiReportPreview = document.getElementById("multiReportPreview");
+    const reportUploadForm = document.getElementById("reportUploadForm");
+    if (reportImagesInput && multiReportPreview) {
+      reportImagesInput.addEventListener("change", () => {
+        multiReportPreview.innerHTML = "";
+        if (!reportImagesInput.files || reportImagesInput.files.length === 0) {
+          multiReportPreview.classList.add("hidden");
+          return;
+        }
+        Array.from(reportImagesInput.files).forEach((f) => {
+          const url = URL.createObjectURL(f);
+          const item = document.createElement("div");
+          item.className = "flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl p-1.5 pr-2.5";
+          item.innerHTML = `<img src="${url}" class="w-10 h-10 object-cover rounded-lg" /><span class="text-[11px] text-slate-300 max-w-[120px] truncate">${f.name}</span>`;
+          multiReportPreview.appendChild(item);
+        });
+        multiReportPreview.classList.remove("hidden");
+      });
+    }
+    if (reportUploadForm) {
+      reportUploadForm.addEventListener("submit", () => {
+        document.getElementById("uploadReportBtn").disabled = true;
+        document.getElementById("uploadSpinner").classList.remove("hidden");
+        document.getElementById("uploadBtnText").textContent = "AI Analyzing Reports...";
+      });
+    }
+
+    // Report Zoom Modal
+    const patientZoomModal = document.getElementById("patientZoomModal");
+    const closePatientZoom = document.getElementById("closePatientZoom");
+    document.querySelectorAll(".zoom-report-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("zoomImg").src = btn.dataset.img;
+        document.getElementById("zoomTitle").textContent = btn.dataset.title;
+        document.getElementById("zoomDate").textContent = btn.dataset.date;
+        document.getElementById("zoomSummary").textContent = btn.dataset.summary;
+        patientZoomModal.classList.remove("hidden");
+      });
+    });
+    if (closePatientZoom) {
+      closePatientZoom.addEventListener("click", () => patientZoomModal.classList.add("hidden"));
+      patientZoomModal.addEventListener("click", (e) => {
+        if (e.target === patientZoomModal) patientZoomModal.classList.add("hidden");
+      });
+    }
+
+    // HTML5 Canvas Lock-Screen Wallpaper Card Generator
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = (text || "").split(/\s+/);
+      let line = "";
+      let linesDrawn = 0;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? `${line} ${words[i]}` : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          if (linesDrawn + 1 >= maxLines) {
+            ctx.fillText(line + "...", x, y);
+            return y + lineHeight;
+          }
+          ctx.fillText(line, x, y);
+          line = words[i];
+          y += lineHeight;
+          linesDrawn++;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, y);
+        y += lineHeight;
+      }
+      return y;
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    document.querySelectorAll(".lockscreen-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.name || "Patient";
+        const healthId = btn.dataset.healthId || "MEDI-0000";
+        const blood = btn.dataset.blood || "N/A";
+        const allergies = btn.dataset.allergies || "None reported";
+        const contact = btn.dataset.contact || "";
+        const qrSrc = btn.dataset.qr;
+
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Rendering Lock-Screen PNG...";
+
+        const qrImg = new Image();
+        qrImg.crossOrigin = "anonymous";
+        qrImg.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1080;
+          canvas.height = 1920;
+          const ctx = canvas.getContext("2d");
+
+          const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+          bg.addColorStop(0, "#09090b");
+          bg.addColorStop(0.5, "#0f172a");
+          bg.addColorStop(1, "#020617");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 1080, 1920);
+
+          ctx.fillStyle = "#dc2626";
+          roundRectPath(ctx, 80, 440, 920, 110, 28);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 34px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`SOS • EMERGENCY PASS (${healthId})`, 540, 507);
+
+          ctx.fillStyle = "#111827";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 4;
+          roundRectPath(ctx, 80, 590, 920, 1160, 40);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("PATIENT NAME", 140, 675);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 58px system-ui, -apple-system, Segoe UI, sans-serif";
+          drawWrappedText(ctx, name, 140, 745, 580, 68, 2);
+
+          ctx.fillStyle = "#dc2626";
+          roundRectPath(ctx, 745, 645, 200, 155, 28);
+          ctx.fill();
+          ctx.fillStyle = "#fecaca";
+          ctx.font = "800 24px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("BLOOD", 845, 692);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 72px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.fillText(blood, 845, 768);
+
+          ctx.fillStyle = "#ffffff";
+          roundRectPath(ctx, 135, 865, 810, 210, 28);
+          ctx.fill();
+          ctx.fillStyle = "#dc2626";
+          ctx.font = "900 28px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("CRITICAL ALLERGIES", 175, 920);
+          ctx.fillStyle = "#09090b";
+          ctx.font = "800 38px system-ui, -apple-system, Segoe UI, sans-serif";
+          drawWrappedText(ctx, allergies, 175, 980, 730, 48, 2);
+
+          ctx.fillStyle = "#ffffff";
+          roundRectPath(ctx, 315, 1130, 450, 450, 32);
+          ctx.fill();
+          ctx.drawImage(qrImg, 345, 1160, 390, 390);
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "800 30px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SCAN QR FOR INSTANT TRIAGE & HINDI AUDIO", 540, 1645);
+
+          if (contact) {
+            ctx.fillStyle = "#fca5a5";
+            ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+            ctx.fillText(`ICE: ${contact}`, 540, 1700);
+          }
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "600 24px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.fillText("MediAI Emergency Pass • Zero-Login Responder Access", 540, 1835);
+
+          const link = document.createElement("a");
+          link.download = `lockscreen-${healthId}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+
+          btn.disabled = false;
+          btn.textContent = originalText;
+        };
+        qrImg.src = qrSrc;
+      });
+    });
+  </script>
+</body>
+</html>

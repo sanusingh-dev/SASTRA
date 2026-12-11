@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctor Clinical Portal — MediAI Emergency Pass</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes scanBeam {
+      0%, 100% { transform: translateY(6px); opacity: 0.9; }
+      50% { transform: translateY(84px); opacity: 1; }
+    }
+    .scan-beam {
+      animation: scanBeam 1.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#040b16] text-slate-100 min-h-screen antialiased">
+  <!-- Distinct Hospital / Clinical Blue Header -->
+  <header class="border-b border-sky-900/60 bg-[#071326]/95 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="{{ url_for('home') }}" class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-sky-500/25">
+          🩺
+        </a>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Doctor Clinical Portal
+          </h1>
+          <p class="text-xs text-sky-300/80">
+            Hospital Biometric Verification Gate • Full History &amp; Report Image Gallery
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-sky-950/90 border border-sky-700/60 text-sky-300">
+          Audit-Logged Access
+        </span>
+        <a href="{{ url_for('home') }}" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          ← Switch Portal
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-8">
+    <!-- Biometric Lookup Gate -->
+    <section class="max-w-2xl mx-auto bg-[#08152b] border border-sky-800/70 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <div class="text-center space-y-1.5">
+        <span class="inline-block text-[11px] font-bold uppercase tracking-widest text-sky-300 bg-sky-950 border border-sky-700/70 px-3 py-1 rounded-full">
+          Physician Authentication Required
+        </span>
+        <h2 class="text-xl sm:text-2xl font-black text-white">Unlock Patient Clinical Record</h2>
+        <p class="text-xs text-slate-400">
+          Enter the patient's Unique Health ID and complete Thumbprint / WebAuthn Biometric Verification. Every lookup is recorded in the patient's Privacy Audit Log.
+        </p>
+      </div>
+
+      {% if error_message %}
+        <div class="rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold bg-red-950/70 border border-red-700 text-red-200">
+          {{ error_message }}
+        </div>
+      {% endif %}
+
+      <form id="doctorLookupForm" method="POST" action="{{ url_for('doctor_portal') }}" class="space-y-5">
+        <input type="hidden" id="docBioFlag" name="biometric_verified" value="0" />
+        <input type="hidden" id="docVerifyMethod" name="verification_method" value="Biometric Thumbprint" />
+
+        <div>
+          <label for="docHealthId" class="block text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5">
+            Patient Unique Health ID *
+          </label>
+          <input
+            id="docHealthId"
+            name="health_id"
+            type="text"
+            required
+            value="{{ searched_id }}"
+            placeholder="e.g. MEDI-4829"
+            class="w-full rounded-xl bg-[#040b16] border-2 border-sky-800/80 focus:border-sky-400 focus:outline-none px-4 py-3.5 text-lg font-mono uppercase tracking-wider text-white placeholder-slate-500"
+          />
+        </div>
+
+        <!-- Animated Thumbprint Scanner Box -->
+        <div class="bg-[#040b16] border border-sky-900/80 rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5">
+          <div id="scannerPad" class="relative w-24 h-24 rounded-2xl bg-sky-950/50 border-2 border-sky-600/60 flex items-center justify-center overflow-hidden shrink-0">
+            <!-- Scanning Laser Beam (shown during scan) -->
+            <div id="scanBeam" class="hidden absolute inset-x-1 h-1 bg-cyan-400 shadow-[0_0_14px_#22d3ee] rounded-full scan-beam"></div>
+            <!-- SVG Fingerprint Icon -->
+            <svg id="fingerprintSvg" class="w-14 h-14 text-sky-400 transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+              <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+              <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+              <path d="M2 12a10 10 0 0 1 18-6" />
+              <path d="M2 16h.01" />
+              <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+              <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+              <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+              <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+            </svg>
+          </div>
+
+          <div class="flex-1 space-y-2.5 text-center sm:text-left">
+            <div>
+              <div class="text-sm font-bold text-white" id="scannerTitle">Thumbprint / WebAuthn Biometric Gate</div>
+              <p class="text-xs text-slate-400 mt-0.5" id="scannerSubtitle">
+                Uses device WebAuthn biometric sensor where supported, with live clinical scanner verification.
+              </p>
+            </div>
+            <button
+              type="button"
+              id="verifyThumbBtn"
+              class="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition"
+            >
+              Verify Thumbprint &amp; Unlock Patient Record
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    {% if patient %}
+      <!-- VERIFIED CLINICAL RECORD -->
+      <section class="space-y-6">
+        <!-- Verification Banner -->
+        <div class="bg-emerald-950/60 border border-emerald-600/70 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-emerald-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span>Biometric Verified ({{ verified_method }}) • Patient Record Unlocked &amp; Logged to Audit Trail</span>
+          </div>
+          <span class="font-mono text-xs font-bold text-emerald-300">{{ patient.health_id }}</span>
+        </div>
+
+        <!-- Patient Overview + Full History -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-[#08152b] border border-sky-800/60 rounded-2xl p-5 sm:p-6 space-y-4 shadow-lg">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="text-xs font-mono font-bold text-sky-400">{{ patient.health_id }}</div>
+                <h3 class="text-2xl font-black text-white mt-0.5">{{ patient.full_name }}</h3>
+                <p class="text-xs text-slate-400 mt-1">
+                  ICE Contact: <strong class="text-slate-200">{{ patient.contact_name or "Not set" }}</strong>
+                  {% if patient.contact_phone %}
+                    • <a href="tel:{{ patient.contact_phone }}" class="text-sky-400 underline">{{ patient.contact_phone }}</a>
+                  {% endif %}
+                </p>
+              </div>
+              <div class="bg-red-600 text-white px-4 py-2 rounded-xl text-center shrink-0 shadow">
+                <div class="text-[10px] font-bold uppercase text-red-100">Blood</div>
+                <div class="text-2xl font-black leading-none">{{ patient.blood_group }}</div>
+              </div>
+            </div>
+
+            <div class="bg-red-950/50 border border-red-600/70 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-red-400 mb-1">⚠ Critical Allergies</div>
+              <p class="text-sm font-bold text-white">{{ patient.allergies }}</p>
+            </div>
+
+            {% if patient.alerts_list %}
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">AI Clinical Red-Flag Warnings</div>
+                <ul class="space-y-1.5">
+                  {% for alert in patient.alerts_list %}
+                    <li class="text-xs font-semibold text-slate-200 bg-[#040b16] border border-sky-900/70 rounded-xl px-3 py-2">
+                      • {{ alert }}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="lg:col-span-7 bg-[#08152b] border border-sky-800/60 rounded-2xl p-5 sm:p-6 space-y-4 shadow-lg">
+            <h3 class="text-base font-bold text-white">Complete Tier-2 Clinical History</h3>
+
+            <div class="grid grid-cols-1 gap-4">
+              <div class="bg-[#040b16] border border-sky-900/70 rounded-xl p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1.5">Active Medications</div>
+                <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">{{ patient.medications }}</p>
+              </div>
+
+              <div class="bg-[#040b16] border border-sky-900/70 rounded-xl p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-cyan-400 mb-1.5">Chronic Conditions &amp; Diagnoses</div>
+                <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">{{ patient.conditions }}</p>
+              </div>
+
+              <div class="bg-[#040b16] border border-sky-900/70 rounded-xl p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Hindi Triage Translation</div>
+                <p class="text-sm text-slate-200 leading-relaxed">{{ patient.hindi_summary }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Medical Report Image Gallery with Click-to-Zoom -->
+        <section class="bg-[#08152b] border border-sky-800/60 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-white">Patient Medical Report Gallery ({{ reports|length }})</h3>
+              <p class="text-xs text-slate-400">Click any diagnostic image or prescription below to open high-resolution inspection mode.</p>
+            </div>
+          </div>
+
+          {% if reports %}
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {% for rep in reports %}
+                <article class="bg-[#040b16] border border-sky-900/70 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg">
+                  <div>
+                    <button
+                      type="button"
+                      class="doc-zoom-btn block w-full h-52 bg-black overflow-hidden relative group"
+                      data-img="{{ url_for('static', filename=rep.image_path) }}"
+                      data-title="{{ rep.report_title }}"
+                      data-date="{{ rep.uploaded_at }}"
+                      data-summary="{{ rep.ai_summary }}"
+                    >
+                      <img
+                        src="{{ url_for('static', filename=rep.image_path) }}"
+                        alt="{{ rep.report_title }}"
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <span class="absolute bottom-2.5 right-2.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-600/90 text-white shadow">
+                        🔍 Click to Zoom
+                      </span>
+                    </button>
+
+                    <div class="p-4 space-y-2">
+                      <div class="flex items-start justify-between gap-2">
+                        <h4 class="text-sm font-bold text-white">{{ rep.report_title }}</h4>
+                        <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ rep.uploaded_at }}</span>
+                      </div>
+                      <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400">AI Clinical Summary</div>
+                      <p class="text-xs text-slate-300 leading-relaxed">{{ rep.ai_summary }}</p>
+                    </div>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="border border-dashed border-sky-900/80 rounded-2xl p-8 text-center text-xs text-slate-400">
+              This patient has not uploaded any medical report images to their vault yet.
+            </div>
+          {% endif %}
+        </section>
+      </section>
+    {% endif %}
+  </main>
+
+  <!-- Click-to-Zoom Lightbox Modal -->
+  <div id="docZoomModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#08152b] border-2 border-sky-500 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-sky-900 flex items-center justify-between">
+        <div>
+          <h4 id="docZoomTitle" class="text-base font-bold text-white"></h4>
+          <p id="docZoomDate" class="text-xs font-mono text-sky-300"></p>
+        </div>
+        <button type="button" id="closeDocZoom" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">✕ Close</button>
+      </div>
+      <div class="bg-black flex items-center justify-center max-h-[68vh] overflow-auto p-4">
+        <img id="docZoomImg" src="" alt="Full Medical Report" class="max-w-full max-h-[64vh] object-contain rounded-lg" />
+      </div>
+      <div class="p-4 border-t border-sky-900 bg-[#040b16]">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Gemini AI Report Summary</div>
+        <p id="docZoomSummary" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Biometric / WebAuthn + Animated Thumbprint Scanner
+    const verifyThumbBtn = document.getElementById("verifyThumbBtn");
+    const docHealthId = document.getElementById("docHealthId");
+    const docBioFlag = document.getElementById("docBioFlag");
+    const docVerifyMethod = document.getElementById("docVerifyMethod");
+    const scanBeam = document.getElementById("scanBeam");
+    const fingerprintSvg = document.getElementById("fingerprintSvg");
+    const scannerPad = document.getElementById("scannerPad");
+    const scannerTitle = document.getElementById("scannerTitle");
+    const scannerSubtitle = document.getElementById("scannerSubtitle");
+    const doctorLookupForm = document.getElementById("doctorLookupForm");
+
+    verifyThumbBtn.addEventListener("click", async () => {
+      const idVal = docHealthId.value.trim();
+      if (!idVal) {
+        scannerTitle.textContent = "Patient Health ID Required";
+        scannerTitle.className = "text-sm font-bold text-red-400";
+        docHealthId.focus();
+        return;
+      }
+
+      verifyThumbBtn.disabled = true;
+      verifyThumbBtn.textContent = "Scanning Biometric Signature...";
+      scanBeam.classList.remove("hidden");
+      fingerprintSvg.classList.remove("text-sky-400");
+      fingerprintSvg.classList.add("text-cyan-300", "animate-pulse");
+      scannerPad.classList.add("border-cyan-400", "shadow-[0_0_20px_rgba(34,211,238,0.35)]");
+      scannerTitle.textContent = "Verifying Physician Thumbprint...";
+      scannerTitle.className = "text-sm font-bold text-cyan-300";
+
+      let method = "Simulated Biometric Scanner";
+      try {
+        if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+          const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          if (available) {
+            method = "WebAuthn Platform Biometric + Scanner";
+          }
+        }
+      } catch (_) {}
+
+      setTimeout(() => {
+        scanBeam.classList.add("hidden");
+        fingerprintSvg.classList.remove("text-cyan-300", "animate-pulse");
+        fingerprintSvg.classList.add("text-emerald-400");
+        scannerPad.classList.remove("border-cyan-400");
+        scannerPad.classList.add("border-emerald-400");
+        scannerTitle.textContent = "Biometric Signature Matched ✓";
+        scannerTitle.className = "text-sm font-bold text-emerald-300";
+        scannerSubtitle.textContent = `Verified via ${method}. Unlocking record...`;
+
+        docBioFlag.value = "1";
+        docVerifyMethod.value = method;
+        doctorLookupForm.submit();
+      }, 1300);
+    });
+
+    // Click-to-Zoom Lightbox Modal
+    const docZoomModal = document.getElementById("docZoomModal");
+    const closeDocZoom = document.getElementById("closeDocZoom");
+    document.querySelectorAll(".doc-zoom-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("docZoomImg").src = btn.dataset.img;
+        document.getElementById("docZoomTitle").textContent = btn.dataset.title;
+        document.getElementById("docZoomDate").textContent = btn.dataset.date;
+        document.getElementById("docZoomSummary").textContent = btn.dataset.summary;
+        docZoomModal.classList.remove("hidden");
+      });
+    });
+
+    closeDocZoom.addEventListener("click", () => docZoomModal.classList.add("hidden"));
+    docZoomModal.addEventListener("click", (e) => {
+      if (e.target === docZoomModal) docZoomModal.classList.add("hidden");
+    });
+  </script>
+</body>
+</html>

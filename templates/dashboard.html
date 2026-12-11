@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediAI Emergency Pass — AI Pass Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-red-600/30">
+          +
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            MediAI Emergency Pass
+          </h1>
+          <p class="text-xs text-slate-400">
+            100% AI-Powered Emergency Medical Profile &amp; Zero-Login Crisis Triage
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-slate-300">Live Phone QR Host:</span>
+        <code class="text-emerald-300 font-mono font-semibold">http://{{ local_ip }}:5000</code>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div class="rounded-xl px-4 py-3 text-sm font-medium border flex items-start justify-between gap-3
+              {% if category == 'success' %}bg-emerald-950/60 border-emerald-700 text-emerald-200
+              {% elif category == 'warning' %}bg-amber-950/60 border-amber-700 text-amber-200
+              {% else %}bg-red-950/70 border-red-700 text-red-200{% endif %}">
+              <span>{{ message }}</span>
+              <button type="button" onclick="this.parentElement.remove()" class="text-xs opacity-70 hover:opacity-100">✕</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Top Grid: AI Prescription Auto-Fill + Profile Creation -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- AI Prescription Auto-Fill Card -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400 bg-red-950/60 border border-red-800/60 px-2.5 py-1 rounded-full">
+              Gemini AI Auto-Fill
+            </span>
+            <span class="text-xs text-slate-400">Prescription OCR &amp; Notes</span>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white">1. Extract From Prescription</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Upload a prescription photo or click a live demo preset below. Gemini AI will extract patient details and auto-fill the form.
+            </p>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Image Upload + Thumbnail Preview -->
+            <div>
+              <label for="prescriptionImage" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Prescription / Discharge Summary Image
+              </label>
+              <label for="prescriptionImage" class="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-700 hover:border-red-500/80 rounded-xl p-4 cursor-pointer bg-slate-950/60 transition">
+                <span class="text-sm font-medium text-slate-200 text-center" id="fileLabel">Click to choose image (PNG, JPG, WEBP)</span>
+                <span class="text-xs text-slate-500 mt-1">Handwritten or printed prescriptions supported</span>
+                <input id="prescriptionImage" type="file" accept="image/*" class="hidden" />
+              </label>
+
+              <div id="imagePreviewWrap" class="hidden mt-3 bg-slate-950 border border-slate-700 rounded-xl p-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <img id="imagePreviewThumb" src="" alt="Prescription preview" class="w-16 h-16 object-cover rounded-lg border border-slate-700 shrink-0 bg-slate-900" />
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-emerald-300">Ready for AI Vision</p>
+                    <p id="imagePreviewName" class="text-[11px] text-slate-400 truncate"></p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  id="clearImageBtn"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 shrink-0 transition"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+
+            <!-- 1-Click Demo Presets -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-semibold text-slate-300">1-Click Demo Presets</span>
+                <span class="text-[11px] text-slate-500">Quick-fill for live demo</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-preset="Patient Aarav Sharma, Blood Group O+, severe anaphylactic allergy to Penicillin and Sulfa drugs. Takes Warfarin 5mg daily and Metoprolol. History of Atrial Fibrillation."
+                  class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                >
+                  ❤️ Cardiac + Penicillin Risk
+                </button>
+                <button
+                  type="button"
+                  data-preset="Patient Priya Verma, Blood Group B-, allergic to Aspirin. Uses Insulin Glargine and Salbutamol inhaler. Chronic Type 1 Diabetes and severe Asthma."
+                  class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                >
+                  💉 Type 1 Diabetes + Asthma
+                </button>
+                <button
+                  type="button"
+                  data-preset="Patient Rohan Singh, Blood Group AB+, extreme allergy to Peanuts and Shellfish, carries EpiPen. No daily medications."
+                  class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
+                >
+                  🥜 Peanut Anaphylaxis
+                </button>
+              </div>
+            </div>
+
+            <!-- Raw Medical Notes -->
+            <div>
+              <label for="rawText" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                Raw Medical Notes
+              </label>
+              <textarea
+                id="rawText"
+                rows="4"
+                placeholder="e.g. Patient Aarav Sharma, Blood Group O+, severe penicillin allergy, taking Warfarin 5mg daily and Metformin 500mg, history of Atrial Fibrillation & Type 2 Diabetes..."
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition-colors duration-300"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <button
+            id="extractBtn"
+            type="button"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-sm shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            <span id="extractSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+            <span id="extractBtnText">Auto-Fill Profile with Gemini AI</span>
+          </button>
+          <div id="extractStatus" class="hidden text-xs rounded-xl px-3 py-2.5 border"></div>
+        </div>
+      </div>
+
+      <!-- Profile Creation Form -->
+      <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="mb-5">
+          <h2 class="text-lg font-bold text-white">2. Create Emergency Medical Pass</h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Review or enter medical details. Submitting runs Gemini AI triage synthesis and generates a scannable QR pass.
+          </p>
+        </div>
+
+        <form method="POST" action="{{ url_for('dashboard') }}" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="full_name" class="block text-xs font-semibold text-slate-300 mb-1">Full Name *</label>
+              <input
+                id="full_name"
+                name="full_name"
+                type="text"
+                required
+                placeholder="e.g. Aarav Sharma"
+                class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+              />
+            </div>
+
+            <div>
+              <label for="blood_group" class="block text-xs font-semibold text-slate-300 mb-1">Blood Group *</label>
+              <input
+                id="blood_group"
+                name="blood_group"
+                type="text"
+                list="blood-group-options"
+                required
+                placeholder="e.g. O+"
+                class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white uppercase transition-all duration-300"
+              />
+              <datalist id="blood-group-options">
+                <option value="A+"></option>
+                <option value="A-"></option>
+                <option value="B+"></option>
+                <option value="B-"></option>
+                <option value="O+"></option>
+                <option value="O-"></option>
+                <option value="AB+"></option>
+                <option value="AB-"></option>
+              </datalist>
+              <!-- Visual Blood Group Selector Pills -->
+              <div class="flex flex-wrap gap-1.5 mt-2" id="bloodGroupPills">
+                {% for bg in ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] %}
+                  <button
+                    type="button"
+                    data-blood="{{ bg }}"
+                    class="blood-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-red-500 hover:text-white transition"
+                  >
+                    {{ bg }}
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="allergies" class="block text-xs font-semibold text-slate-300 mb-1">
+              Critical Allergies <span class="text-red-400">(Tier 1 — Public on Scan)</span>
+            </label>
+            <input
+              id="allergies"
+              name="allergies"
+              type="text"
+              placeholder="e.g. Penicillin (Anaphylaxis), Sulfa drugs, Peanuts"
+              class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="medications" class="block text-xs font-semibold text-slate-300 mb-1">
+                Current Medications <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+              </label>
+              <textarea
+                id="medications"
+                name="medications"
+                rows="3"
+                placeholder="e.g. Warfarin 5mg OD, Metformin 500mg BD"
+                class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+              ></textarea>
+            </div>
+            <div>
+              <label for="conditions" class="block text-xs font-semibold text-slate-300 mb-1">
+                Chronic Conditions <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+              </label>
+              <textarea
+                id="conditions"
+                name="conditions"
+                rows="3"
+                placeholder="e.g. Atrial Fibrillation, Type 2 Diabetes, Hypertension"
+                class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="contact_name" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Contact Name</label>
+              <input
+                id="contact_name"
+                name="contact_name"
+                type="text"
+                placeholder="e.g. Priya Sharma"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label for="contact_phone" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Phone</label>
+              <input
+                id="contact_phone"
+                name="contact_phone"
+                type="tel"
+                placeholder="e.g. +919876543210"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label for="pin_code" class="block text-xs font-semibold text-slate-300 mb-1">Doctor Tier-2 PIN</label>
+              <input
+                id="pin_code"
+                name="pin_code"
+                type="text"
+                inputmode="numeric"
+                maxlength="8"
+                value="1234"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 px-5 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-bold text-sm transition shadow-lg"
+          >
+            Generate AI Emergency Medical QR Pass
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Generated QR Pass Cards -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">Generated Emergency QR Passes ({{ profiles|length }})</h2>
+          <p class="text-xs text-slate-400">Scan any QR pass with a phone on the same Wi-Fi/hotspot, download a Lock-Screen Wallpaper, or open the Responder Screen.</p>
+        </div>
+      </div>
+
+      {% if profiles %}
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {% for p in profiles %}
+            <article class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-lg">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 class="text-base font-bold text-white">{{ p.full_name }}</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                      ICE: {{ p.contact_name or "Not set" }} {% if p.contact_phone %}({{ p.contact_phone }}){% endif %}
+                    </p>
+                  </div>
+                  <span class="px-3 py-1 rounded-lg bg-red-600 text-white font-black text-sm tracking-wide shadow">
+                    {{ p.blood_group }}
+                  </span>
+                </div>
+
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center gap-4">
+                  <img
+                    src="{{ url_for('static', filename='qrcodes/' + p.uuid + '.png') }}"
+                    alt="QR Pass for {{ p.full_name }}"
+                    class="w-24 h-24 rounded-lg bg-white p-1 shrink-0"
+                  />
+                  <div class="min-w-0 space-y-1.5">
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Allergies</div>
+                    <p class="text-xs text-rose-300 font-medium break-words">{{ p.allergies }}</p>
+                    <div class="text-[11px] text-slate-500 font-mono truncate">
+                      http://{{ local_ip }}:5000/emergency/{{ p.uuid }}
+                    </div>
+                  </div>
+                </div>
+
+                {% if p.alerts_list %}
+                  <div class="space-y-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">AI Critical Alerts</div>
+                    <ul class="space-y-1">
+                      {% for alert in p.alerts_list %}
+                        <li class="text-xs text-slate-300 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                          ⚠ {{ alert }}
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                {% endif %}
+              </div>
+
+              <div class="space-y-2 pt-2 border-t border-slate-800">
+                <div class="grid grid-cols-2 gap-2">
+                  <a
+                    href="{{ url_for('emergency_view', profile_uuid=p.uuid) }}"
+                    target="_blank"
+                    class="text-center py-2 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-xs transition"
+                  >
+                    Open Responder View
+                  </a>
+                  <a
+                    href="{{ url_for('static', filename='qrcodes/' + p.uuid + '.png') }}"
+                    download="emergency-qr-{{ p.full_name|replace(' ', '_') }}.png"
+                    class="text-center py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition"
+                  >
+                    Download QR PNG
+                  </a>
+                </div>
+                <button
+                  type="button"
+                  class="lockscreen-btn w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 text-emerald-300 border border-emerald-700/60 font-semibold text-xs transition flex items-center justify-center gap-1.5"
+                  data-name="{{ p.full_name }}"
+                  data-blood="{{ p.blood_group }}"
+                  data-allergies="{{ p.allergies or 'None reported' }}"
+                  data-contact="{{ p.contact_name or '' }}{% if p.contact_phone %} ({{ p.contact_phone }}){% endif %}"
+                  data-qr="{{ url_for('static', filename='qrcodes/' + p.uuid + '.png') }}"
+                >
+                  📱 Download Lock-Screen Card
+                </button>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="bg-slate-900 border border-dashed border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">
+          No Emergency Medical Passes created yet. Use the Gemini AI Auto-Fill card or the form above to create your first QR pass.
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- Live QR Scan Audit Log -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">Live QR Scan Audit Log</h2>
+          <p class="text-xs text-slate-400">Every zero-login scan of <code class="text-slate-300">/emergency/&lt;uuid&gt;</code> is timestamped and recorded.</p>
+        </div>
+        <button
+          type="button"
+          onclick="window.location.reload()"
+          class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+        >
+          ↻ Refresh Logs
+        </button>
+      </div>
+
+      {% if logs %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider">
+                <th class="py-2.5 pr-4">Scanned At</th>
+                <th class="py-2.5 pr-4">Patient</th>
+                <th class="py-2.5 pr-4">Blood</th>
+                <th class="py-2.5">Scanner IP &amp; Device</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80">
+              {% for log in logs %}
+                <tr class="hover:bg-slate-950/60">
+                  <td class="py-2.5 pr-4 font-mono text-emerald-300 whitespace-nowrap">{{ log.scanned_at }}</td>
+                  <td class="py-2.5 pr-4 font-semibold text-white whitespace-nowrap">{{ log.full_name or log.profile_uuid }}</td>
+                  <td class="py-2.5 pr-4">
+                    <span class="px-2 py-0.5 rounded bg-red-600/20 border border-red-600/40 text-red-300 font-bold">
+                      {{ log.blood_group or "—" }}
+                    </span>
+                  </td>
+                  <td class="py-2.5 text-slate-300 break-all">{{ log.scanner_info }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-xs text-slate-500">No QR scans logged yet. Open or scan a pass to verify live audit logging.</p>
+      {% endif %}
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById("prescriptionImage");
+    const fileLabel = document.getElementById("fileLabel");
+    const imagePreviewWrap = document.getElementById("imagePreviewWrap");
+    const imagePreviewThumb = document.getElementById("imagePreviewThumb");
+    const imagePreviewName = document.getElementById("imagePreviewName");
+    const clearImageBtn = document.getElementById("clearImageBtn");
+
+    const rawTextInput = document.getElementById("rawText");
+    const extractBtn = document.getElementById("extractBtn");
+    const extractSpinner = document.getElementById("extractSpinner");
+    const extractBtnText = document.getElementById("extractBtnText");
+    const extractStatus = document.getElementById("extractStatus");
+
+    const bloodInput = document.getElementById("blood_group");
+    const bloodPills = document.querySelectorAll(".blood-pill");
+    const presetPills = document.querySelectorAll(".preset-pill");
+
+    // Image upload thumbnail preview
+    let currentPreviewUrl = null;
+    function resetImagePreview() {
+      if (currentPreviewUrl) {
+        URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = null;
+      }
+      fileInput.value = "";
+      fileLabel.textContent = "Click to choose image (PNG, JPG, WEBP)";
+      imagePreviewThumb.src = "";
+      imagePreviewName.textContent = "";
+      imagePreviewWrap.classList.add("hidden");
+    }
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = URL.createObjectURL(file);
+        fileLabel.textContent = `Selected: ${file.name}`;
+        imagePreviewThumb.src = currentPreviewUrl;
+        imagePreviewName.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+        imagePreviewWrap.classList.remove("hidden");
+      } else {
+        resetImagePreview();
+      }
+    });
+
+    clearImageBtn.addEventListener("click", resetImagePreview);
+
+    // 1-Click Demo Presets
+    presetPills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        presetPills.forEach((p) =>
+          p.classList.remove("bg-red-950/70", "border-red-500", "text-white")
+        );
+        pill.classList.add("bg-red-950/70", "border-red-500", "text-white");
+        rawTextInput.value = pill.dataset.preset || "";
+        rawTextInput.classList.add("border-red-500");
+        rawTextInput.focus();
+        setTimeout(() => rawTextInput.classList.remove("border-red-500"), 800);
+      });
+    });
+
+    // Visual Blood Group Pill Sync
+    function syncBloodPills(val) {
+      const normalized = (val || "").trim().toUpperCase();
+      bloodPills.forEach((btn) => {
+        const isSelected = btn.dataset.blood === normalized;
+        btn.className = isSelected
+          ? "blood-pill px-2.5 py-1 rounded-lg text-[11px] font-black bg-red-600 border border-red-400 text-white shadow transition"
+          : "blood-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-red-500 hover:text-white transition";
+      });
+    }
+
+    bloodPills.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        bloodInput.value = btn.dataset.blood;
+        syncBloodPills(btn.dataset.blood);
+      });
+    });
+
+    bloodInput.addEventListener("input", () => syncBloodPills(bloodInput.value));
+
+    function showExtractStatus(message, isError = false) {
+      extractStatus.textContent = message;
+      extractStatus.className = isError
+        ? "text-xs rounded-xl px-3 py-2.5 border bg-red-950/70 border-red-700 text-red-200"
+        : "text-xs rounded-xl px-3 py-2.5 border bg-emerald-950/70 border-emerald-700 text-emerald-200";
+      extractStatus.classList.remove("hidden");
+    }
+
+    function flashAutoFilledField(el) {
+      el.classList.add("border-emerald-400", "bg-emerald-950/40", "ring-2", "ring-emerald-500/40");
+      setTimeout(() => {
+        el.classList.remove("border-emerald-400", "bg-emerald-950/40", "ring-2", "ring-emerald-500/40");
+      }, 2400);
+    }
+
+    // AJAX Gemini AI Extraction
+    extractBtn.addEventListener("click", async () => {
+      const hasFile = fileInput.files && fileInput.files.length > 0;
+      const rawText = rawTextInput.value.trim();
+
+      if (!hasFile && !rawText) {
+        showExtractStatus("Please select a prescription image, pick a demo preset, or paste medical notes first.", true);
+        return;
+      }
+
+      const formData = new FormData();
+      if (hasFile) {
+        formData.append("prescription_image", fileInput.files[0]);
+      }
+      if (rawText) {
+        formData.append("raw_text", rawText);
+      }
+
+      extractBtn.disabled = true;
+      extractSpinner.classList.remove("hidden");
+      extractBtnText.textContent = "Analyzing with Gemini AI...";
+      extractStatus.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/extract", {
+          method: "POST",
+          body: formData,
+        });
+        const payload = await res.json();
+
+        if (!res.ok || payload.status !== "success") {
+          throw new Error(payload.message || "AI extraction failed.");
+        }
+
+        const data = payload.data || {};
+        const fieldIds = ["full_name", "blood_group", "allergies", "medications", "conditions"];
+        fieldIds.forEach((id) => {
+          if (data[id]) {
+            const el = document.getElementById(id);
+            el.value = data[id];
+            flashAutoFilledField(el);
+          }
+        });
+        syncBloodPills(bloodInput.value);
+
+        showExtractStatus("Medical data extracted and auto-filled! Review fields and generate your QR pass.");
+      } catch (err) {
+        showExtractStatus(err.message || "Could not extract medical data.", true);
+      } finally {
+        extractBtn.disabled = false;
+        extractSpinner.classList.add("hidden");
+        extractBtnText.textContent = "Auto-Fill Profile with Gemini AI";
+      }
+    });
+
+    // HTML5 Canvas Lock-Screen Wallpaper Card Generator (1080x1920)
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = (text || "").split(/\s+/);
+      let line = "";
+      let linesDrawn = 0;
+
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? `${line} ${words[i]}` : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          if (linesDrawn + 1 >= maxLines) {
+            ctx.fillText(line + "...", x, y);
+            return y + lineHeight;
+          }
+          ctx.fillText(line, x, y);
+          line = words[i];
+          y += lineHeight;
+          linesDrawn++;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, y);
+        y += lineHeight;
+      }
+      return y;
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    document.querySelectorAll(".lockscreen-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.name || "Patient";
+        const blood = btn.dataset.blood || "N/A";
+        const allergies = btn.dataset.allergies || "None reported";
+        const contact = btn.dataset.contact || "";
+        const qrSrc = btn.dataset.qr;
+
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Rendering Lock-Screen PNG...";
+
+        const qrImg = new Image();
+        qrImg.crossOrigin = "anonymous";
+        qrImg.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1080;
+          canvas.height = 1920;
+          const ctx = canvas.getContext("2d");
+
+          // Dark gradient background
+          const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+          bg.addColorStop(0, "#09090b");
+          bg.addColorStop(0.5, "#0f172a");
+          bg.addColorStop(1, "#020617");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 1080, 1920);
+
+          // Leave top space clear for phone lock-screen clock (~420px)
+          // Red Emergency Header Banner
+          ctx.fillStyle = "#dc2626";
+          roundRectPath(ctx, 80, 440, 920, 110, 28);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 36px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SOS • EMERGENCY MEDICAL PASS", 540, 508);
+
+          // Main Card Container
+          ctx.fillStyle = "#111827";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 4;
+          roundRectPath(ctx, 80, 590, 920, 1160, 40);
+          ctx.fill();
+          ctx.stroke();
+
+          // Patient Name
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("PATIENT NAME", 140, 675);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 58px system-ui, -apple-system, Segoe UI, sans-serif";
+          drawWrappedText(ctx, name, 140, 745, 580, 68, 2);
+
+          // Blood Group Badge (top right of card)
+          ctx.fillStyle = "#dc2626";
+          roundRectPath(ctx, 745, 645, 200, 155, 28);
+          ctx.fill();
+          ctx.fillStyle = "#fecaca";
+          ctx.font = "800 24px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("BLOOD", 845, 692);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 72px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.fillText(blood, 845, 768);
+
+          // Critical Allergies Box
+          ctx.fillStyle = "#ffffff";
+          roundRectPath(ctx, 135, 865, 810, 210, 28);
+          ctx.fill();
+          ctx.fillStyle = "#dc2626";
+          ctx.font = "900 28px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("CRITICAL ALLERGIES", 175, 920);
+          ctx.fillStyle = "#09090b";
+          ctx.font = "800 38px system-ui, -apple-system, Segoe UI, sans-serif";
+          drawWrappedText(ctx, allergies, 175, 980, 730, 48, 2);
+
+          // QR Code White Card
+          ctx.fillStyle = "#ffffff";
+          roundRectPath(ctx, 315, 1130, 450, 450, 32);
+          ctx.fill();
+          ctx.drawImage(qrImg, 345, 1160, 390, 390);
+
+          // Scan prompt & ICE contact
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "800 30px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SCAN QR FOR INSTANT TRIAGE & HINDI AUDIO", 540, 1645);
+
+          if (contact) {
+            ctx.fillStyle = "#fca5a5";
+            ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+            ctx.fillText(`ICE: ${contact}`, 540, 1700);
+          }
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "600 24px system-ui, -apple-system, Segoe UI, sans-serif";
+          ctx.fillText("MediAI Emergency Pass • Zero-Login Responder Access", 540, 1835);
+
+          const link = document.createElement("a");
+          const safeFile = name.trim().replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "patient";
+          link.download = `lockscreen-${safeFile}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+
+          btn.disabled = false;
+          btn.textContent = originalText;
+        };
+        qrImg.onerror = () => {
+          btn.disabled = false;
+          btn.textContent = originalText;
+          alert("Could not load QR image to generate Lock-Screen card.");
+        };
+        qrImg.src = qrSrc;
+      });
+    });
+  </script>
+</body>
+</html>

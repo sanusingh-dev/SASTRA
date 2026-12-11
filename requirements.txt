@@ -1,0 +1,6 @@
+flask
+google-genai
+qrcode[pil]
+pillow
+python-dotenv
+gunicorn
