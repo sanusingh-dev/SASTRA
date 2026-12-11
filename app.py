@@ -570,12 +570,34 @@ def admin_view():
         patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
         reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
         logs = [dict(r) for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC").fetchall()]
-    return jsonify({
-        "total_patients": len(patients),
-        "patients": patients,
-        "uploaded_reports": reports,
-        "scan_logs": logs
-    })
+
+    html = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
+    html += f"<h1>🛡️ Admin Backend Monitor (Total Patients: {len(patients)})</h1>"
+    
+    html += "<h2>1. Registered Patients & QR Codes</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    for p in patients:
+        html += f"""
+        <div style='background:#1e293b;padding:16px;border-radius:12px;width:280px;'>
+            <h3>{p['full_name']} ({p['health_id']})</h3>
+            <p>Blood: <b>{p['blood_group']}</b> | PIN: <b>{p['pin_code']}</b></p>
+            <p style='font-size:12px;color:#fbbf24;'>Allergies: {p['allergies']}</p>
+            <img src='/static/qrcodes/{p['health_id']}.png' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
+        </div>"""
+    html += "</div>"
+
+    html += "<h2>2. Uploaded Medical Report Images (PNG/JPG)</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    for r in reports:
+        html += f"""
+        <div style='background:#1e293b;padding:16px;border-radius:12px;width:300px;'>
+            <h4>{r['report_title']} (Patient: {r['health_id']})</h4>
+            <a href='/static/{r['image_path']}' target='_blank'>
+                <img src='/static/{r['image_path']}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
+            </a>
+            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{r['ai_summary']}</p>
+        </div>"""
+    html += "</div></body></html>"
+    return html
+
 
 
 
