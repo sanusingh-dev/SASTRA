@@ -17,7 +17,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote_plus, urlparse
 
 
-
 import qrcode
 from dotenv import load_dotenv
 from flask import (
@@ -32,6 +31,7 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
 from crypto_vault import decrypt_field, encrypt_field, has_wrapped_key, is_encrypted_field
@@ -232,7 +232,7 @@ def _ensure_columns(
             conn.execute(
                 f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}"
             )
-        except Exception:
+        except Exception as exc:
             conn.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
             conn.execute(f"RELEASE SAVEPOINT {savepoint}")
             message = str(exc).lower()
@@ -517,6 +517,16 @@ def init_db() -> None:
             conn,
             "emergency_handovers",
             (
+                ("health_id", "TEXT NOT NULL DEFAULT ''"),
+                ("responder_name", "TEXT NOT NULL DEFAULT ''"),
+                ("responder_phone", "TEXT NOT NULL DEFAULT ''"),
+                ("responder_relation", "TEXT NOT NULL DEFAULT ''"),
+                ("responder_id_ref", "TEXT"),
+                ("biometric_method", "TEXT NOT NULL DEFAULT 'Legacy'"),
+                ("biometric_token_hash", "TEXT NOT NULL DEFAULT ''"),
+                ("prev_hash", "TEXT NOT NULL DEFAULT 'GENESIS'"),
+                ("record_hash", "TEXT NOT NULL DEFAULT ''"),
+                ("recorded_at", "TEXT NOT NULL DEFAULT ''"),
                 ("charge_status", "TEXT NOT NULL DEFAULT 'PENDING_CONFIRMATION'"),
                 ("confirmed_by_doctor_id", "TEXT NOT NULL DEFAULT ''"),
                 ("confirmed_at", "TEXT NOT NULL DEFAULT ''"),
@@ -1540,7 +1550,8 @@ def doctor_portal():
                 return redirect(url_for("doctor_portal"))
             with get_db_connection() as conn:
                 doctor_ids = conn.execute(
-                    "SELECT doctor_id FROM doctors WHERE doctor_id LIKE 'DOC-%'"
+                    "SELECT doctor_id FROM doctors WHERE doctor_id LIKE ?",
+                    ("DOC-%",),
                 ).fetchall()
                 numeric_ids = []
                 for item in doctor_ids:
@@ -2147,8 +2158,22 @@ def emergency_webauthn_options(health_id: str):
     })
 
 
-@app.route("/emergency/<health_id>/checkin", methods=["POST"])
+@app.route("/emergency/<health_id>/checkin", methods=["GET", "POST"])
 def emergency_responder_checkin(health_id: str):
+    normalized_id = (health_id or "").strip().upper()
+    if request.method == "GET":
+        return redirect(url_for("emergency_view", health_id=normalized_id))
+    try:
+        return _process_emergency_responder_checkin(normalized_id)
+    except Exception as exc:
+        traceback.print_exc()
+        if isinstance(exc, HTTPException):
+            raise
+        flash("Responder check-in could not be completed. Please try again.", "error")
+        return redirect(url_for("emergency_view", health_id=normalized_id))
+
+
+def _process_emergency_responder_checkin(health_id: str):
     normalized_id = (health_id or "").strip().upper()
     responder_name = (request.form.get("responder_name") or "").strip()
     responder_phone = (request.form.get("responder_phone") or "").strip()

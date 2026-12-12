@@ -50,6 +50,8 @@ def has_wrapped_key(value: object) -> bool:
 
 def encrypt_field(value: str) -> str:
     """Encrypt a value with a fresh random data key wrapped by the instance key."""
+    if not value:
+        return ""
     data_key = Fernet.generate_key()
     encrypted_value = Fernet(data_key).encrypt(value.encode("utf-8")).decode("ascii")
     wrapped_key = Fernet(_master_key()).encrypt(data_key).decode("ascii")
