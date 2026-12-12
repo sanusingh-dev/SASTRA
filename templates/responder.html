@@ -54,6 +54,48 @@
   </header>
 
   <main class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-28 sm:pb-12">
+    <section class="mb-6 space-y-3" aria-labelledby="emergencyActionsHeading">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <h2 id="emergencyActionsHeading" class="text-lg sm:text-xl font-black uppercase tracking-wide text-white" data-en="Emergency actions" data-hi="आपातकालीन सहायता">Emergency actions</h2>
+        <p id="sosLiveStatus" class="rounded-xl border-2 border-amber-400 bg-amber-950 px-4 py-2 text-sm font-black text-amber-100" role="status" aria-live="polite" data-en="📴 Offline Mode Ready" data-hi="📴 ऑफ़लाइन मोड तैयार">📴 Offline Mode Ready</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <button id="whatsappSosBtn" type="button" {% if not profile.contact_phone %}disabled{% endif %} class="min-h-24 rounded-2xl border-2 border-white bg-green-700 hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50 px-4 py-4 text-center text-white shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-300">
+          <span class="block text-base font-black" data-en="💬 WhatsApp Emergency SOS" data-hi="💬 WhatsApp आपातकालीन SOS">💬 WhatsApp Emergency SOS</span>
+          <span class="mt-1 block text-sm font-bold" data-en="+ Live GPS" data-hi="+ लाइव GPS">+ Live GPS</span>
+          {% if not profile.contact_phone %}<span class="mt-1 block text-xs" data-en="Add an emergency contact number to use" data-hi="उपयोग के लिए आपातकालीन संपर्क नंबर जोड़ें">Add an emergency contact number to use</span>{% endif %}
+        </button>
+
+        {% if profile.contact_phone %}
+          <a id="offlineSmsSosBtn" href="#" class="min-h-24 flex flex-col items-center justify-center rounded-2xl border-2 border-white bg-amber-700 hover:bg-amber-600 px-4 py-4 text-center text-white shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300">
+            <span class="text-base font-black" data-en="📴 Offline SMS Alert" data-hi="📴 ऑफ़लाइन SMS अलर्ट">📴 Offline SMS Alert</span>
+            <span class="mt-1 text-sm font-bold" data-en="No Internet Needed" data-hi="इंटरनेट की ज़रूरत नहीं">No Internet Needed</span>
+          </a>
+        {% else %}
+          <button id="offlineSmsSosBtn" type="button" disabled class="min-h-24 rounded-2xl border-2 border-white bg-amber-700 px-4 py-4 text-center text-white opacity-50">
+            <span class="block text-base font-black" data-en="📴 Offline SMS Alert" data-hi="📴 ऑफ़लाइन SMS अलर्ट">📴 Offline SMS Alert</span>
+            <span class="mt-1 block text-sm font-bold" data-en="Add an emergency contact number" data-hi="आपातकालीन संपर्क नंबर जोड़ें">Add an emergency contact number</span>
+          </button>
+        {% endif %}
+
+        <a href="tel:108" class="min-h-24 flex flex-col items-center justify-center rounded-2xl border-2 border-white bg-red-700 hover:bg-red-600 px-4 py-4 text-center text-white shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300">
+          <span class="text-base font-black" data-en="🚑 Call 108 Ambulance" data-hi="🚑 108 एम्बुलेंस कॉल करें">🚑 Call 108 Ambulance</span>
+          <span class="mt-1 text-sm font-bold" data-en="Emergency helpline" data-hi="आपातकालीन हेल्पलाइन">Emergency helpline</span>
+        </a>
+
+        <a id="nearestHospitalBtn" href="https://www.google.com/maps/search/?api=1&amp;query=emergency+hospital+near+me" target="_blank" rel="noopener noreferrer" class="min-h-24 flex flex-col items-center justify-center rounded-2xl border-2 border-white bg-blue-700 hover:bg-blue-600 px-4 py-4 text-center text-white shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300">
+          <span class="text-base font-black" data-en="🏥 Nearest Emergency Hospital" data-hi="🏥 नज़दीकी आपातकालीन अस्पताल">🏥 Nearest Emergency Hospital</span>
+          <span class="mt-1 text-sm font-bold" data-en="+ Live Route" data-hi="+ लाइव रास्ता">+ Live Route</span>
+        </a>
+      </div>
+      {% if profile.contact_phone %}
+        <p class="text-xs text-neutral-300">
+          <span data-en="Emergency contact:" data-hi="आपातकालीन संपर्क:">Emergency contact:</span>
+          <a class="font-bold text-white underline underline-offset-2" href="tel:{{ profile.contact_phone }}">{{ profile.contact_name or profile.contact_phone }} ({{ profile.contact_phone }})</a>
+        </p>
+      {% endif %}
+    </section>
+
     <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
       <div class="space-y-5 lg:col-span-7">
     <!-- Emergency allergy information -->
@@ -246,55 +288,6 @@
       <p id="speechFallback" class="hidden text-xs text-red-400 font-semibold"></p>
     </section>
 
-    <!-- One-Tap Emergency Actions -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      {% if profile.contact_phone %}
-        <a
-          href="tel:{{ profile.contact_phone }}"
-          class="min-h-24 flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 text-white border-2 border-white font-black transition shadow-lg"
-        >
-          <span class="text-xs uppercase tracking-wider text-red-100" data-en="📞 Emergency call" data-hi="📞 आपातकालीन कॉल">📞 Emergency call</span>
-          <span class="text-base mt-0.5">{{ profile.contact_name or "Emergency Contact" }}</span>
-          <span class="text-sm font-mono">{{ profile.contact_phone }}</span>
-        </a>
-      {% else %}
-        <a
-          href="tel:112"
-          class="min-h-24 flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-red-600 hover:bg-red-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 text-white border-2 border-white font-black transition shadow-lg"
-        >
-          <span class="text-xs uppercase tracking-wider text-red-100" data-en="📞 Emergency call" data-hi="📞 आपातकालीन कॉल">📞 Emergency call</span>
-          <span class="text-base mt-0.5" data-en="National emergency helpline" data-hi="राष्ट्रीय आपातकालीन हेल्पलाइन">National emergency helpline</span>
-          <span class="text-sm font-mono">112</span>
-        </a>
-      {% endif %}
-
-      <a
-        href="https://www.google.com/maps/search/?api=1&amp;query=hospitals+near+me"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="min-h-24 flex flex-col items-center justify-center text-center py-4 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 text-white border-2 border-white font-black transition shadow-lg"
-      >
-        <span class="text-xs uppercase tracking-wider text-sky-200" data-en="📍 Find nearby care" data-hi="📍 नज़दीकी अस्पताल खोजें">📍 Find nearby care</span>
-        <span class="text-base mt-0.5" data-en="Nearest hospitals" data-hi="नज़दीकी अस्पताल">Nearest hospitals</span>
-        <span class="text-[11px] font-normal text-neutral-300 mt-0.5" data-en="Open a map search" data-hi="नक्शे में खोजें">Open a map search</span>
-      </a>
-    </section>
-
-    <section class="bg-neutral-950 border-2 border-white rounded-2xl p-4 sm:p-5 space-y-4">
-      <div>
-        <h2 class="text-base sm:text-lg font-black uppercase tracking-wide text-white" data-en="Live location &amp; SOS message" data-hi="लाइव स्थान और SOS संदेश">Live location &amp; SOS message</h2>
-        <p class="mt-1 text-sm text-neutral-300" data-en="Share your current location in a ready-to-send emergency message." data-hi="भेजने के लिए तैयार आपातकालीन संदेश में अपना वर्तमान स्थान साझा करें।">Share your current location in a ready-to-send emergency message.</p>
-      </div>
-      <button
-        id="sosSmsBtn"
-        type="button"
-        class="w-full min-h-14 flex flex-col items-center justify-center text-center py-3.5 px-4 rounded-xl bg-black hover:bg-neutral-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-400 text-white border-2 border-red-500 font-black transition shadow-lg"
-      >
-        <span class="text-xs uppercase tracking-wider text-red-400" data-en="📍 Share your location" data-hi="📍 अपना स्थान साझा करें">📍 Share your location</span>
-        <span id="sosBtnTitle" class="text-base mt-0.5" data-en="Prepare an SOS message" data-hi="SOS संदेश तैयार करें">Prepare an SOS message</span>
-        <span class="text-[11px] font-normal text-neutral-300 mt-0.5" data-en="Opens your messaging app when supported" data-hi="सुविधा उपलब्ध होने पर आपका संदेश ऐप खुलेगा">Opens your messaging app when supported</span>
-      </button>
-    </section>
     </div>
     </div>
 
@@ -360,11 +353,20 @@
 
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
           <a
+            id="sosWhatsappLink"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden flex-1 text-center py-2.5 px-3 rounded-xl bg-green-700 hover:bg-green-600 text-white font-black text-xs uppercase tracking-wide transition"
+          >
+            <span data-en="Send with WhatsApp" data-hi="WhatsApp से भेजें">Send with WhatsApp</span>
+          </a>
+          <a
             id="sosNativeLink"
             href="#"
-            class="hidden flex-1 text-center py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs uppercase tracking-wide transition"
+            class="hidden flex-1 text-center py-2.5 px-3 rounded-xl bg-amber-700 hover:bg-amber-600 text-white font-black text-xs uppercase tracking-wide transition"
           >
-            <span data-en="Open messaging app" data-hi="संदेश ऐप खोलें">Open messaging app</span>
+            <span data-en="Send offline SMS" data-hi="ऑफ़लाइन SMS भेजें">Send offline SMS</span>
           </a>
           <button
             type="button"
@@ -495,8 +497,6 @@
     setSpeakLabel();
 
     // Interactive SOS Simulation Modal with Real Geolocation + Fallback
-    const sosSmsBtn = document.getElementById("sosSmsBtn");
-    const sosBtnTitle = document.getElementById("sosBtnTitle");
     const sosModal = document.getElementById("sosModal");
     const closeSosModalBtn = document.getElementById("closeSosModalBtn");
     const doneSosModalBtn = document.getElementById("doneSosModalBtn");
@@ -506,13 +506,69 @@
     const sosGpsStatus = document.getElementById("sosGpsStatus");
     const sosMapLink = document.getElementById("sosMapLink");
     const sosNativeLink = document.getElementById("sosNativeLink");
+    const sosWhatsappLink = document.getElementById("sosWhatsappLink");
+    const whatsappSosBtn = document.getElementById("whatsappSosBtn");
+    const offlineSmsSosBtn = document.getElementById("offlineSmsSosBtn");
+    const nearestHospitalBtn = document.getElementById("nearestHospitalBtn");
+    const sosLiveStatus = document.getElementById("sosLiveStatus");
 
-    const baseSosMessage = {{ (profile.sos_sms or ("SOS MEDICAL ALERT for " + profile.full_name + " (" + profile.blood_group + ")")) | tojson }};
+    const customSosMessage = {{ (profile.sos_sms or "") | tojson }};
+    const patientName = {{ (profile.full_name or "Patient") | tojson }};
+    const bloodGroup = {{ (profile.blood_group or "Not recorded") | tojson }};
+    const criticalAllergies = {{ (profile.allergies or "None reported") | tojson }};
     const contactName = {{ (profile.contact_name or "Emergency Contact") | tojson }};
     const contactPhone = {{ (profile.contact_phone or "") | tojson }};
 
-    function openSosModal(locationSuffix, gpsLabel, mapsUrl) {
-      const fullMsg = `${baseSosMessage} ${locationSuffix}`.trim();
+    function setSosStatus(hasLiveLocation) {
+      sosLiveStatus.dataset.en = hasLiveLocation ? "✅ Live GPS Coordinates Ready" : "📴 Offline Mode Ready";
+      sosLiveStatus.dataset.hi = hasLiveLocation ? "✅ लाइव GPS निर्देशांक तैयार" : "📴 ऑफ़लाइन मोड तैयार";
+      sosLiveStatus.textContent = sosLiveStatus.dataset[currentLanguage()];
+      sosLiveStatus.className = hasLiveLocation
+        ? "rounded-xl border-2 border-emerald-400 bg-emerald-950 px-4 py-2 text-sm font-black text-emerald-100"
+        : "rounded-xl border-2 border-amber-400 bg-amber-950 px-4 py-2 text-sm font-black text-amber-100";
+    }
+
+    function composeSosMessage(mapsUrl, locationAttempted = false) {
+      const locationText = mapsUrl
+        ? `Live location: ${mapsUrl}`
+        : locationAttempted
+          ? "Live location is unavailable."
+          : "Live location has not been shared.";
+      return [
+        `EMERGENCY MEDICAL SOS for ${patientName}`,
+        `Blood group: ${bloodGroup}`,
+        `Critical allergies: ${criticalAllergies}`,
+        locationText,
+        customSosMessage
+      ].filter(Boolean).join("\n");
+    }
+
+    function cleanWhatsAppNumber(phone) {
+      let digits = String(phone || "").replace(/\D/g, "");
+      if (digits.length === 10) digits = `91${digits}`;
+      if (digits.length === 11 && digits.startsWith("0")) digits = `91${digits.slice(1)}`;
+      return digits.length >= 10 ? digits : "";
+    }
+
+    function updateMessageLinks(message) {
+      if (!contactPhone) return;
+      const smsNumber = String(contactPhone).replace(/[^\d+]/g, "");
+      const smsHref = `sms:${smsNumber}?body=${encodeURIComponent(message)}`;
+      if (offlineSmsSosBtn) offlineSmsSosBtn.href = smsHref;
+      sosNativeLink.href = smsHref;
+      sosNativeLink.classList.remove("hidden");
+
+      const whatsappNumber = cleanWhatsAppNumber(contactPhone);
+      if (whatsappNumber) {
+        sosWhatsappLink.href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        sosWhatsappLink.classList.remove("hidden");
+      } else {
+        sosWhatsappLink.classList.add("hidden");
+      }
+    }
+
+    function openSosModal(gpsLabel, mapsUrl, showModal = true) {
+      const fullMsg = composeSosMessage(mapsUrl, true);
       sosRecipient.textContent = contactPhone
         ? `${contactName} (${contactPhone})`
         : (currentLanguage() === "hi" ? "आपातकालीन सेवा / परिवार" : "Emergency services / family");
@@ -527,16 +583,13 @@
         sosMapLink.classList.add("hidden");
       }
 
-      if (contactPhone) {
-        sosNativeLink.href = `sms:${encodeURIComponent(contactPhone)}?body=${encodeURIComponent(fullMsg)}`;
-        sosNativeLink.classList.remove("hidden");
-      } else {
+      updateMessageLinks(fullMsg);
+      if (!contactPhone) {
         sosNativeLink.classList.add("hidden");
+        sosWhatsappLink.classList.add("hidden");
       }
 
-      sosSmsBtn.disabled = false;
-      sosBtnTitle.textContent = currentLanguage() === "hi" ? "SOS संदेश तैयार करें" : "Prepare an SOS message";
-      sosModal.classList.remove("hidden");
+      if (showModal) sosModal.classList.remove("hidden");
     }
 
     function closeSosModal() {
@@ -549,9 +602,19 @@
       if (e.target === sosModal) closeSosModal();
     });
 
-    sosSmsBtn.addEventListener("click", () => {
-      sosSmsBtn.disabled = true;
-      sosBtnTitle.textContent = currentLanguage() === "hi" ? "स्थान प्राप्त किया जा रहा है..." : "Checking your location...";
+    function prepareSosMessage(whatsappWindow) {
+      function finishPreparation(gpsLabel, mapsUrl) {
+        setSosStatus(Boolean(mapsUrl));
+        const canUsePopup = Boolean(whatsappWindow && !whatsappWindow.closed);
+        openSosModal(gpsLabel, mapsUrl, !canUsePopup);
+        const whatsappUrl = sosWhatsappLink.classList.contains("hidden") ? "" : sosWhatsappLink.href;
+        if (canUsePopup && whatsappUrl) {
+          whatsappWindow.location.replace(whatsappUrl);
+        } else {
+          if (canUsePopup) whatsappWindow.close();
+          sosModal.classList.remove("hidden");
+        }
+      }
 
       if ("geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
@@ -559,35 +622,72 @@
             const lat = pos.coords.latitude.toFixed(5);
             const lng = pos.coords.longitude.toFixed(5);
             const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
-            openSosModal(
-              `GPS: ${mapsUrl}`,
+            finishPreparation(
               currentLanguage() === "hi" ? `वर्तमान स्थान: ${lat}, ${lng}` : `Current location: ${lat}, ${lng}`,
               mapsUrl
             );
           },
           () => {
-            const fallbackUrl = "https://maps.google.com/?q=28.61390,77.20900";
-            openSosModal(
-              `GPS (Fallback): ${fallbackUrl}`,
+            finishPreparation(
               currentLanguage() === "hi"
-                ? "स्थान अनुमति उपलब्ध नहीं; डेमो स्थान दिखाया गया है।"
-                : "Location unavailable; showing a demo location.",
-              fallbackUrl
+                ? "लाइव स्थान उपलब्ध नहीं है; संदेश में इसकी जानकारी दी जाएगी।"
+                : "Live location is unavailable; the message will say so.",
+              null
             );
           },
-          { enableHighAccuracy: true, timeout: 4000 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       } else {
-        const fallbackUrl = "https://maps.google.com/?q=28.61390,77.20900";
-        openSosModal(
-          `GPS (Fallback): ${fallbackUrl}`,
+        finishPreparation(
           currentLanguage() === "hi"
-            ? "इस ब्राउज़र में स्थान सुविधा उपलब्ध नहीं; डेमो स्थान दिखाया गया है।"
-            : "Location is unavailable in this browser; showing a demo location.",
-          fallbackUrl
+            ? "इस ब्राउज़र में लाइव स्थान उपलब्ध नहीं है।"
+            : "Live location is unavailable in this browser.",
+          null
         );
       }
-    });
+    }
+
+    if (offlineSmsSosBtn) {
+      updateMessageLinks(composeSosMessage(null));
+    }
+    if (whatsappSosBtn) {
+      whatsappSosBtn.addEventListener("click", () => {
+        const whatsappWindow = window.open("about:blank", "_blank");
+        prepareSosMessage(whatsappWindow);
+      });
+    }
+
+    if (nearestHospitalBtn) {
+      nearestHospitalBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        const mapWindow = window.open("about:blank", "_blank");
+        const genericSearch = "https://www.google.com/maps/search/?api=1&query=emergency+hospital+near+me";
+        const openMap = (url) => {
+          if (mapWindow) {
+            if (!mapWindow.closed) mapWindow.location.replace(url);
+          } else {
+            window.location.href = url;
+          }
+        };
+        if (!("geolocation" in navigator)) {
+          setSosStatus(false);
+          openMap(genericSearch);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setSosStatus(true);
+            const query = `${pos.coords.latitude},${pos.coords.longitude}`;
+            openMap(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`emergency hospitals near ${query}`)}`);
+          },
+          () => {
+            setSosStatus(false);
+            openMap(genericSearch);
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      });
+    }
   </script>
 </body>
 </html>

@@ -30,7 +30,13 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
-from ai_engine import extract_medical_data, generate_responder_brief
+from ai_engine import (
+    analyze_multiple_reports,
+    check_patient_task_image,
+    extract_medical_data,
+    generate_care_guide,
+    generate_responder_brief,
+)
 
 load_dotenv()
 
@@ -41,6 +47,12 @@ UPLOAD_DIR = BASE_DIR / "static" / "uploads"
 REPORT_DIR = BASE_DIR / "static" / "reports"
 QR_DIR = BASE_DIR / "static" / "qrcodes"
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+MAX_REPORT_ANALYSIS_FILES = 6
+CAMERA_TASKS = {
+    "Using Asthma Inhaler",
+    "Checking BP Cuff Position",
+    "Guided Breathing Exercise",
+}
 PASSWORD_HASH_METHOD = "pbkdf2:sha256"
 
 app = Flask(__name__)
@@ -303,6 +315,18 @@ def _report_data_uri(image_bytes: bytes, extension: str) -> str:
         raise ValueError(f"Unsupported report image extension: {extension}")
     encoded_image = base64.b64encode(image_bytes).decode("ascii")
     return f"data:{mime_type};base64,{encoded_image}"
+
+
+def _save_temporary_image(uploaded_file: Any, directory: Path) -> Path:
+    filename = secure_filename(uploaded_file.filename or "")
+    extension = Path(filename).suffix.lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise ValueError("Unsupported image format. Use PNG, JPG, JPEG, WEBP, BMP, or GIF.")
+    image_path = directory / f"{uuid.uuid4().hex}{extension}"
+    uploaded_file.save(str(image_path))
+    if image_path.stat().st_size == 0:
+        raise ValueError("The uploaded image is empty.")
+    return image_path
 
 
 def _report_image_src(image_path: str) -> str:
@@ -843,6 +867,129 @@ def api_extract():
         return jsonify({"status": "success", "data": extracted})
     except Exception as exc:
         return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@app.route("/api/translate-reports", methods=["POST"])
+def api_translate_reports():
+    """Translate a patient's uploaded reports into plain language on request."""
+    if not session.get("patient_health_id"):
+        return jsonify({"status": "error", "message": "Sign in to your patient vault first."}), 401
+
+    uploaded_files = request.files.getlist("files[]") or request.files.getlist("files")
+    uploaded_files = [file_obj for file_obj in uploaded_files if file_obj and file_obj.filename]
+    doctor_notes = (request.form.get("doctor_notes") or "").strip()
+    if len(doctor_notes) > 12000:
+        return jsonify({"status": "error", "message": "Doctor notes exceed the 12,000 character limit."}), 400
+    if not uploaded_files and not doctor_notes:
+        return jsonify({"status": "error", "message": "Add report images or doctor notes to continue."}), 400
+    if len(uploaded_files) > MAX_REPORT_ANALYSIS_FILES:
+        return jsonify({
+            "status": "error",
+            "message": f"Upload no more than {MAX_REPORT_ANALYSIS_FILES} report images at a time.",
+        }), 400
+
+    target_lang = "hi" if (request.form.get("target_lang") or "en").lower().startswith("hi") else "en"
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            image_paths = [
+                str(_save_temporary_image(file_obj, Path(temp_dir)))
+                for file_obj in uploaded_files
+            ]
+            result = analyze_multiple_reports(image_paths, doctor_notes, target_lang)
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    response_payload = {"status": "success", "data": result}
+    if result.get("ai_note"):
+        response_payload["message"] = f"AI note: {result['ai_note']}"
+    return jsonify(response_payload)
+
+
+@app.route("/api/camera-check", methods=["POST"])
+def api_camera_check():
+    """Analyze one camera snapshot for a patient-selected technique task."""
+    if not session.get("patient_health_id"):
+        return jsonify({"status": "error", "message": "Sign in to your patient vault first."}), 401
+
+    task_name = (request.form.get("task_name") or "").strip()
+    if task_name not in CAMERA_TASKS:
+        return jsonify({"status": "error", "message": "Choose a supported care task."}), 400
+    uploaded_file = request.files.get("image")
+    if not uploaded_file or not uploaded_file.filename:
+        return jsonify({"status": "error", "message": "Capture an image before requesting feedback."}), 400
+
+    target_lang = "hi" if (request.form.get("target_lang") or "en").lower().startswith("hi") else "en"
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            image_path = _save_temporary_image(uploaded_file, Path(temp_dir))
+            result = check_patient_task_image(str(image_path), task_name, target_lang)
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    response_payload = {"status": "success", "data": result}
+    if result.get("ai_note"):
+        response_payload["message"] = f"AI note: {result['ai_note']}"
+    return jsonify(response_payload)
+
+
+@app.route("/api/care-guide", methods=["POST"])
+def api_care_guide():
+    """Build a care guide using only the signed-in patient's saved health context."""
+    active_id = session.get("patient_health_id")
+    if not active_id:
+        return jsonify({"status": "error", "message": "Sign in to your patient vault first."}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = {}
+    issue = str(payload.get("issue") or request.form.get("issue") or "").strip()
+    auto_detect_value = payload.get("auto_detect", request.form.get("auto_detect", False))
+    auto_detect = auto_detect_value is True or str(auto_detect_value).lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    target_lang = "hi" if str(
+        payload.get("target_lang") or request.form.get("target_lang") or "en"
+    ).lower().startswith("hi") else "en"
+    if len(issue) > 180:
+        return jsonify({"status": "error", "message": "Health topic must be 180 characters or fewer."}), 400
+
+    with get_db_connection() as conn:
+        patient_row = conn.execute(
+            "SELECT conditions, medications FROM patients WHERE health_id = ?",
+            (active_id,),
+        ).fetchone()
+        if patient_row is None:
+            session.pop("patient_health_id", None)
+            return jsonify({"status": "error", "message": "Patient session has expired. Sign in again."}), 401
+        latest_report = conn.execute(
+            "SELECT report_title, ai_summary FROM medical_reports "
+            "WHERE health_id = ? ORDER BY id DESC LIMIT 1",
+            (active_id,),
+        ).fetchone()
+
+    conditions = str(patient_row["conditions"] or "").strip()
+    medications = str(patient_row["medications"] or "").strip()
+    report_title = str(latest_report["report_title"] or "").strip() if latest_report else ""
+    report_summary = str(latest_report["ai_summary"] or "").strip() if latest_report else ""
+    if auto_detect or not issue:
+        issue = " ".join(
+            value for value in (report_title, conditions, medications) if value
+        )[:180] or "General health care"
+
+    result = generate_care_guide(
+        issue=issue,
+        conditions=conditions[:1200],
+        medications=medications[:1200],
+        report_title=report_title[:300],
+        report_summary=report_summary[:5000],
+        target_lang=target_lang,
+    )
+    response_payload = {"status": "success", "data": result}
+    if result.get("ai_note"):
+        response_payload["message"] = f"AI note: {result['ai_note']}"
+    return jsonify(response_payload)
 
 
 @app.route("/emergency/<health_id>", methods=["GET", "POST"])

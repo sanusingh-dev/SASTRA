@@ -4,7 +4,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-Web%20App-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
-[![Gemini](https://img.shields.io/badge/Google-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Gemini](https://img.shields.io/badge/Google-Gemini%203.5%20Flash%20Lite-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Cloud%20Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20Local%20Fallback-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/wal.html)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-CDN-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
@@ -37,11 +37,12 @@ This is a prototype access model, not a certified clinical identity or authoriza
 
 ### Multimodal Gemini AI extraction
 
-The application uses Google’s `gemini-2.5-flash` model through the Google GenAI SDK:
+The application uses Google’s `gemini-3.5-flash-lite` model through the Google GenAI SDK:
 
 - Prescription images and typed notes can be sent for structured JSON extraction of a name, blood group, allergies, medications, and conditions.
 - Profile data can produce up to three urgent triage alerts, a Devanagari Hindi summary, and an SMS-length emergency message.
-- AI operations have an eight-second future timeout and catch failures. The application supplies a local fallback summary so registration and the emergency view can continue when the model is unavailable.
+- The signed-in patient can generate a three-point report summary, observable camera checkpoints, and a topic-specific YouTube search embed from their saved profile and latest report.
+- AI operations catch failures and provide local fallbacks; report explanations and care guides allow up to 20 seconds, while camera checks use an eight-second timeout.
 - A browser-side Web Speech API reader speaks the Hindi summary with the `hi-IN` locale. Voice availability depends on the device and browser.
 - AI-generated content is advisory and may be incorrect or incomplete. A clinician must verify clinical decisions.
 
@@ -76,7 +77,7 @@ graph TD
     Doctor[Authenticated Doctor Portal]
     Emergency[Public Emergency QR View]
     API[Medical Extraction API]
-    Gemini[Google Gemini 2.5 Flash]
+    Gemini[Google Gemini 3.5 Flash Lite]
     Speech[Browser Web Speech API hi-IN]
     Database[(PostgreSQL DATABASE_URL or local SQLite WAL)]
     Files[(Generated QR files and temporary extraction images)]
@@ -161,7 +162,12 @@ The current schema uses application-level `health_id` relationships; it does not
 | `/doctor` | GET, POST | Doctor registration/login, logout, and verified patient lookup |
 | `/emergency/<health_id>` | GET, POST | Public Tier 1 responder view and Tier 2 PIN unlock |
 | `/api/extract` | POST | Extract structured medical fields from an image or notes |
+| `/api/translate-reports` | POST | Patient-session-only plain-language analysis of up to six report images and doctor notes |
+| `/api/camera-check` | POST | Patient-session-only visual technique guidance for a care-task snapshot |
+| `/api/care-guide` | POST | Patient-session-only care summary and verified topic-matched medical video, using the latest saved report and profile |
 | `/admin-view?key=...` | GET | Admin monitor protected by `ADMIN_KEY` |
+
+The patient vault can explain multiple medical reports in English or Hindi, build an issue-specific care guide, and offer camera-based visual technique guidance. Camera frames are resized to at most 800 pixels on the longest side and AI uploads use temporary server-side files removed after analysis; results are not saved to the patient record. The care guide embeds topic-matched videos from Asthma + Lung UK, the American Heart Association, NHS Fife, and the NHS; unsupported topics get a YouTube search link instead of an unverified embed. All AI and camera guidance is informational and is not a diagnosis. The responder view can prepare an emergency message containing the patient's name, blood group, critical allergies, and live location when the user grants GPS access. WhatsApp requires connectivity; the SMS link and `tel:108` action rely on the phone's native messaging/calling support.
 
 ---
 
@@ -175,6 +181,8 @@ The current schema uses application-level `health_id` relationships; it does not
 | PIN reuse after rotation | Patient can replace their PIN; the previous PIN hash is overwritten | Rotation does not invalidate already-active sessions. |
 | Cross-patient report deletion | The route selects and deletes only where both report ID and session Health ID match | New report images are stored in the database; legacy static report paths remain supported. |
 | Doctor record access | Doctor ID must be present in the Flask session; patient PIN is checked server-side | The animated biometric path is simulated and client-asserted, not production WebAuthn. |
+| Patient AI analysis uploads | Both new AI endpoints require a patient session; upload types/count are checked and temporary images are deleted after processing | Do not upload records unless you understand the AI provider's data processing terms; never use AI output as a diagnosis. |
+| Emergency location sharing | Browser geolocation requires user permission; WhatsApp/SMS links are user-reviewed before sending | Location sharing depends on device permissions and service availability; no demo coordinates are substituted. |
 | Audit manipulation | Access events are written to `audit_logs` by the application | Logs are not tamper-evident or immutable against direct database access. |
 | Admin access | `ADMIN_KEY` environment variable, with a development fallback | The key is passed as a query parameter; URLs can appear in logs/history. Use a long secret and restrict access at the hosting layer. |
 | Session signing | Flask session uses `FLASK_SECRET_KEY` | The source contains a development fallback. Always set a unique production secret. |
@@ -192,7 +200,7 @@ The current schema uses application-level `health_id` relationships; it does not
 | **Python 3.11+** | Application runtime | Readable route and AI-integration code; use Python 3.11 or newer for local and hosted runs. |
 | **Flask** | Web framework | Small route surface for the patient, doctor, responder, admin, and extraction flows. |
 | **Gunicorn** | WSGI server | Production-style process runner for Render; avoids Flask’s built-in development server. |
-| **Google GenAI SDK / Gemini 2.5 Flash** | Vision and structured generation | Handles image-plus-text extraction and the emergency triage brief; fallback data supports missing keys and model failures. |
+| **Google GenAI SDK / Gemini 3.5 Flash Lite** | Vision and structured generation | Handles image-plus-text extraction, care guides, and the emergency triage brief; fallback data supports missing keys and model failures. |
 | **PostgreSQL + psycopg2-binary** | Cloud relational storage | Uses `DATABASE_URL`, dictionary-style rows, and parameter translation for managed Render PostgreSQL. |
 | **SQLite with WAL** | Local relational storage | Automatic zero-service fallback when `DATABASE_URL` is empty. |
 | **Werkzeug Security** | Credential hashing | PBKDF2-HMAC-SHA256 hashes are produced for newly set PINs and passwords; verification uses `check_password_hash`. |

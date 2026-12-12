@@ -650,6 +650,161 @@
         {% endif %}
       </section>
 
+      <section>
+        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+          <div>
+            <h3 class="text-lg font-bold text-white" data-en="Understand a medical report" data-hi="मेडिकल रिपोर्ट समझें">Understand a medical report</h3>
+            <p class="mt-1 text-sm text-slate-400" data-en="Get a plain-language explanation of report images and your doctor's notes." data-hi="रिपोर्ट की तस्वीरों और डॉक्टर के नोट्स का आसान भाषा में सार पाएँ।">Get a plain-language explanation of report images and your doctor's notes.</p>
+          </div>
+          <form id="reportTranslatorForm" class="space-y-3">
+            <label for="plainLanguageFiles" class="block text-xs font-semibold text-slate-300" data-en="Report images (up to 6)" data-hi="रिपोर्ट की तस्वीरें (अधिकतम 6)">Report images (up to 6)</label>
+            <input id="plainLanguageFiles" name="files[]" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" multiple class="block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white" />
+            <label for="doctorNotes" class="block text-xs font-semibold text-slate-300" data-en="Doctor's notes (optional)" data-hi="डॉक्टर के नोट्स (वैकल्पिक)">Doctor's notes (optional)</label>
+            <textarea id="doctorNotes" name="doctor_notes" rows="3" maxlength="12000" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" placeholder="Add notes from your doctor"></textarea>
+            <button id="translateReportsBtn" type="submit" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 text-sm font-bold text-white transition" data-en="🗣️ Understand Doctor's Report" data-hi="🗣️ डॉक्टर की रिपोर्ट समझें">🗣️ Understand Doctor's Report</button>
+          </form>
+          <p id="reportTranslatorStatus" class="hidden rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
+          <div id="reportTranslatorResult" class="hidden space-y-3 rounded-xl border border-slate-700 bg-slate-950 p-4">
+            <div>
+              <h4 class="text-sm font-bold text-white" data-en="In simple language" data-hi="आसान भाषा में">In simple language</h4>
+              <p id="reportPlainExplanation" class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-300"></p>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-white" data-en="Combined summary" data-hi="संयुक्त सारांश">Combined summary</h4>
+              <p id="reportCombinedAnalysis" class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-slate-300"></p>
+            </div>
+            <div id="medicineTestBlock" class="hidden">
+              <h4 class="text-sm font-bold text-white" data-en="Medicines and tests mentioned" data-hi="बताई गई दवाएँ और जाँच">Medicines and tests mentioned</h4>
+              <ul id="medicineTestList" class="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-300"></ul>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-white" data-en="Three useful precautions" data-hi="तीन उपयोगी सावधानियाँ">Three useful precautions</h4>
+              <ul id="reportPrecautionsList" class="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-300"></ul>
+            </div>
+            <p id="reportDisclaimer" class="border-t border-slate-800 pt-3 text-xs text-amber-300"></p>
+          </div>
+        </article>
+      </section>
+
+      <section class="space-y-5">
+        <article class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+          <div>
+              <h3 class="text-lg font-bold text-white" data-en="✨ Personalised care guide" data-hi="✨ आपकी देखभाल के लिए मार्गदर्शन">✨ Personalised care guide</h3>
+              <p class="mt-1 text-sm text-slate-400" data-en="Choose a topic or create a guide from your latest saved report and health profile." data-hi="कोई विषय चुनें या अपनी नवीनतम रिपोर्ट और स्वास्थ्य प्रोफ़ाइल से मार्गदर्शन पाएँ।">Choose a topic or create a guide from your latest saved report and health profile.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
+              <div>
+                <label for="careGuideIssueSelect" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Select a care topic" data-hi="देखभाल का विषय चुनें">Select a care topic</label>
+                <select id="careGuideIssueSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                  <option value="Asthma inhaler technique" data-en="Asthma inhaler technique" data-hi="अस्थमा इनहेलर तकनीक">Asthma inhaler technique</option>
+                  <option value="Knee physiotherapy" data-en="Knee physiotherapy" data-hi="घुटने की फिजियोथेरेपी">Knee physiotherapy</option>
+                  <option value="Lower back pain care" data-en="Lower back pain care" data-hi="कमर दर्द की देखभाल">Lower back pain care</option>
+                  <option value="Blood pressure cuff position" data-en="Blood pressure cuff position" data-hi="ब्लड प्रेशर कफ की स्थिति">Blood pressure cuff position</option>
+                  <option value="Shoulder rehabilitation" data-en="Shoulder rehabilitation" data-hi="कंधे का पुनर्वास">Shoulder rehabilitation</option>
+                  <option value="Guided breathing exercise" data-en="Guided breathing exercise" data-hi="निर्देशित श्वास अभ्यास">Guided breathing exercise</option>
+                </select>
+              </div>
+              <div>
+                <label for="careGuideIssueText" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Or enter another topic" data-hi="या कोई अन्य विषय लिखें">Or enter another topic</label>
+                <input id="careGuideIssueText" type="text" maxlength="180" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" placeholder="e.g. Using a walking aid" />
+              </div>
+              <button id="generateCareGuideBtn" type="button" class="rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-sm font-bold text-white" data-en="✨ Create guide" data-hi="✨ मार्गदर्शन बनाएँ">✨ Create guide</button>
+          </div>
+          <button id="autoDetectCareGuideBtn" type="button" class="w-full rounded-xl border border-sky-700 bg-sky-950/50 hover:bg-sky-900/60 px-4 py-3 text-sm font-bold text-sky-200" data-en="✨ Auto-Detect From My Latest Medical Report" data-hi="✨ मेरी नवीनतम मेडिकल रिपोर्ट से पहचानें">✨ Auto-Detect From My Latest Medical Report</button>
+          <p id="careGuideStatus" class="hidden rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
+        </article>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <article class="min-w-0 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div>
+                <h3 class="text-lg font-bold text-white" data-en="▶️ Guided video tutorial" data-hi="▶️ वीडियो मार्गदर्शन">▶️ Guided video tutorial</h3>
+                <p id="careGuideVideoQuery" class="mt-1 min-h-5 text-sm text-slate-400" data-en="Your topic-specific tutorial will appear here." data-hi="आपके विषय से जुड़ा वीडियो यहाँ दिखाई देगा।">Your topic-specific tutorial will appear here.</p>
+              </div>
+              <div class="aspect-video overflow-hidden rounded-xl border border-slate-700 bg-black">
+                <iframe id="careGuideVideo" class="h-full w-full" src="about:blank" title="Care guide video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+              </div>
+              <p id="careGuideVideoNote" class="hidden text-xs leading-relaxed text-amber-300"></p>
+              <a id="careGuideSearchLink" class="hidden w-fit text-sm font-semibold text-sky-300 underline underline-offset-2" href="#" target="_blank" rel="noopener noreferrer" data-en="Search this topic on YouTube" data-hi="YouTube पर इस विषय के वीडियो खोजें">Search this topic on YouTube</a>
+              <div>
+                <h4 class="mb-2 text-sm font-bold text-white" data-en="Posture and setup checkpoints" data-hi="मुद्रा और तैयारी के चरण">Posture and setup checkpoints</h4>
+                <ol id="carePostureSteps" class="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-300">
+                  <li data-en="Choose a comfortable, stable position." data-hi="आरामदायक और स्थिर स्थिति चुनें।">Choose a comfortable, stable position.</li>
+                  <li data-en="Keep the relevant equipment visible." data-hi="संबंधित उपकरण को कैमरे में दिखाएँ।">Keep the relevant equipment visible.</li>
+                  <li data-en="Follow your clinician's instructions and stop if uncomfortable." data-hi="अपने चिकित्सक के निर्देश मानें और असहजता होने पर रुकें।">Follow your clinician's instructions and stop if uncomfortable.</li>
+                </ol>
+              </div>
+          </article>
+
+          <article class="min-w-0 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div>
+                <h3 class="text-lg font-bold text-white" data-en="📷 Live camera movement &amp; posture tracker" data-hi="📷 लाइव कैमरा मूवमेंट और मुद्रा ट्रैकर">📷 Live camera movement &amp; posture tracker</h3>
+                <p class="mt-1 text-sm text-slate-400" data-en="Frames are resized to at most 800px, sent every 4 seconds while tracking, and discarded after analysis." data-hi="ट्रैकिंग के दौरान हर 4 सेकंड में अधिकतम 800px का फ़्रेम भेजा जाता है और विश्लेषण के बाद हटा दिया जाता है।">Frames are resized to at most 800px, sent every 4 seconds while tracking, and discarded after analysis.</p>
+              </div>
+              <div id="careCameraFrame" class="relative hidden w-full aspect-video max-h-80 overflow-hidden rounded-xl bg-black">
+                <video id="careCameraVideo" class="absolute inset-0 h-full w-full object-cover" autoplay playsinline muted></video>
+                <canvas id="careCameraOverlay" class="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true"></canvas>
+                <span id="careMovementBadge" class="absolute left-2 right-2 top-2 rounded-lg bg-amber-500/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg" aria-live="polite">🟡 Hold Steady for Check</span>
+            </div>
+              <canvas id="careCameraCanvas" class="hidden"></canvas>
+              <div id="careMovementMetrics" class="hidden space-y-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
+                <div>
+                  <div class="mb-1 flex justify-between gap-2 text-xs font-semibold text-slate-300">
+                    <span data-en="Live movement estimate" data-hi="लाइव मूवमेंट का अनुमान">Live movement estimate</span>
+                    <span id="careMovementValue">0%</span>
+                  </div>
+                  <div class="h-2 overflow-hidden rounded-full bg-slate-700"><div id="careMovementBar" class="h-full w-0 rounded-full bg-emerald-400 transition-[width] duration-100"></div></div>
+                </div>
+                <div>
+                  <div class="mb-1 flex justify-between gap-2 text-xs font-semibold text-slate-300">
+                    <span data-en="Left/right motion symmetry estimate" data-hi="बाएँ/दाएँ गति संतुलन अनुमान">Left/right motion symmetry estimate</span>
+                    <span id="careSymmetryValue">—</span>
+                  </div>
+                  <div class="h-2 overflow-hidden rounded-full bg-slate-700"><div id="careSymmetryBar" class="h-full w-0 rounded-full bg-sky-400 transition-[width] duration-100"></div></div>
+                </div>
+                <p id="careRepStability" class="text-xs font-bold text-emerald-300" aria-live="polite"></p>
+              </div>
+              <label for="careTaskSelect" class="block text-xs font-semibold text-slate-300" data-en="Camera-check activity" data-hi="कैमरा जाँच गतिविधि">Camera-check activity</label>
+              <select id="careTaskSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                <option value="Using Asthma Inhaler" data-en="Using Asthma Inhaler" data-hi="इनहेलर का उपयोग">Using Asthma Inhaler</option>
+                <option value="Checking BP Cuff Position" data-en="Checking BP Cuff Position" data-hi="बीपी कफ की स्थिति जाँचें">Checking BP Cuff Position</option>
+                <option value="Guided Breathing Exercise" data-en="Guided Breathing Exercise" data-hi="निर्देशित श्वास अभ्यास">Guided Breathing Exercise</option>
+              </select>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button id="startCareCameraBtn" type="button" class="rounded-xl border border-emerald-400 bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-sm font-bold text-white" data-en="▶️ Start Live Movement Tracking" data-hi="▶️ लाइव मूवमेंट ट्रैकिंग शुरू करें">▶️ Start Live Movement Tracking</button>
+                <button id="captureCareImageBtn" type="button" disabled class="rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" data-en="📸 Instant Check Now" data-hi="📸 अभी तुरंत जाँचें">📸 Instant Check Now</button>
+              </div>
+              <p id="careCameraStatus" class="hidden rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
+              <div id="careCameraResult" class="hidden space-y-2 rounded-xl border border-slate-700 bg-slate-950 p-4">
+                <p id="careCameraFeedback" class="text-sm leading-relaxed text-slate-200"></p>
+                <p id="careCameraAdjustment" class="text-sm leading-relaxed text-emerald-300"></p>
+                <p id="careCameraDisclaimer" class="border-t border-slate-800 pt-3 text-xs text-amber-300"></p>
+              </div>
+              <p class="text-xs leading-relaxed text-amber-300" data-en="Movement and symmetry bars are rough camera-based estimates, not clinical measurements. This is general wellness and technique guidance only — not a diagnosis. Frames are temporary; press the tracking button again to stop the camera and uploads." data-hi="गति और संतुलन बार कैमरे के मोटे अनुमान हैं, चिकित्सकीय माप नहीं। यह सामान्य स्वास्थ्य मार्गदर्शन है, निदान नहीं। फ़्रेम अस्थायी हैं; कैमरा और अपलोड रोकने के लिए ट्रैकिंग बटन दोबारा दबाएँ।">Movement and symmetry bars are rough camera-based estimates, not clinical measurements. This is general wellness and technique guidance only — not a diagnosis. Frames are temporary; press the tracking button again to stop the camera and uploads.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-3">
+        <div>
+          <h3 class="text-lg font-bold text-white" data-en="📋 Your Medical Report &amp; Care Summary" data-hi="📋 आपकी मेडिकल रिपोर्ट और देखभाल का सारांश">📋 Your Medical Report &amp; Care Summary</h3>
+          <p class="mt-1 text-sm text-slate-400" data-en="A simple summary of your saved health information. Use it as a conversation aid with your clinician." data-hi="आपकी सहेजी गई स्वास्थ्य जानकारी का सरल सारांश। इसे अपने चिकित्सक से बातचीत में सहायक के रूप में उपयोग करें।">A simple summary of your saved health information. Use it as a conversation aid with your clinician.</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950 p-4">
+          {% if reports %}
+            <p class="mb-2 text-xs font-semibold text-emerald-300">{{ reports[0].report_title }} · {{ reports[0].uploaded_at }}</p>
+            <p id="latestSavedReportSummary" class="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">{{ reports[0].ai_summary }}</p>
+          {% else %}
+            <p id="latestSavedReportSummary" class="text-sm text-slate-400" data-en="No medical report has been saved yet." data-hi="अभी कोई मेडिकल रिपोर्ट सहेजी नहीं गई है।">No medical report has been saved yet.</p>
+          {% endif %}
+          <ul class="mt-3 space-y-1.5 border-t border-slate-800 pt-3 text-sm text-slate-300">
+            <li><span class="font-semibold text-slate-400" data-en="Conditions:" data-hi="स्वास्थ्य स्थितियाँ:">Conditions:</span> {% if patient.conditions %}{{ patient.conditions }}{% else %}<span data-en="Not recorded" data-hi="दर्ज नहीं">Not recorded</span>{% endif %}</li>
+            <li><span class="font-semibold text-slate-400" data-en="Medicines:" data-hi="दवाएँ:">Medicines:</span> {% if patient.medications %}{{ patient.medications }}{% else %}<span data-en="Not recorded" data-hi="दर्ज नहीं">Not recorded</span>{% endif %}</li>
+          </ul>
+          <ul id="careGuideReportSummary" class="hidden mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-300"></ul>
+        </div>
+        <p class="text-xs text-amber-300" data-en="This summary may be incomplete or incorrect. Confirm medical decisions and instructions with a qualified clinician." data-hi="यह सारांश अधूरा या गलत हो सकता है। चिकित्सा संबंधी निर्णय और निर्देश योग्य चिकित्सक से पुष्टि करें।">This summary may be incomplete or incorrect. Confirm medical decisions and instructions with a qualified clinician.</p>
+      </section>
+
       <!-- Privacy Audit Log -->
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -966,6 +1121,445 @@
         document.getElementById("uploadSpinner").classList.remove("hidden");
         document.getElementById("uploadBtnText").textContent = "AI Analyzing Reports...";
       });
+    }
+
+    const reportTranslatorForm = document.getElementById("reportTranslatorForm");
+    const reportTranslatorStatus = document.getElementById("reportTranslatorStatus");
+    const reportTranslatorResult = document.getElementById("reportTranslatorResult");
+    const translateReportsBtn = document.getElementById("translateReportsBtn");
+    if (reportTranslatorForm) {
+      reportTranslatorForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const language = window.getAppLanguage && window.getAppLanguage() === "hi" ? "hi" : "en";
+        const statusText = (en, hi) => language === "hi" ? hi : en;
+        const payload = new FormData(reportTranslatorForm);
+        payload.set("target_lang", language);
+        translateReportsBtn.disabled = true;
+        reportTranslatorResult.classList.add("hidden");
+        reportTranslatorStatus.textContent = statusText("Preparing a plain-language explanation...", "आसान भाषा में सार तैयार किया जा रहा है...");
+        reportTranslatorStatus.classList.remove("hidden");
+        try {
+          const response = await fetch({{ url_for("api_translate_reports") | tojson }}, {
+            method: "POST",
+            body: payload
+          });
+          const result = await response.json();
+          if (!response.ok || result.status !== "success") {
+            throw new Error(result.message || "Could not analyze these reports.");
+          }
+          const data = result.data;
+          document.getElementById("reportPlainExplanation").textContent = data.plain_language_explanation || "";
+          document.getElementById("reportCombinedAnalysis").textContent = data.combined_analysis || "";
+          document.getElementById("reportDisclaimer").textContent = data.disclaimer || "";
+          const medicineList = document.getElementById("medicineTestList");
+          medicineList.textContent = "";
+          (data.medicine_test_explanations || []).forEach((item) => {
+            const listItem = document.createElement("li");
+            listItem.textContent = item;
+            medicineList.appendChild(listItem);
+          });
+          document.getElementById("medicineTestBlock").classList.toggle("hidden", medicineList.children.length === 0);
+          const precautionsList = document.getElementById("reportPrecautionsList");
+          precautionsList.textContent = "";
+          (data.key_precautions || []).forEach((item) => {
+            const listItem = document.createElement("li");
+            listItem.textContent = item;
+            precautionsList.appendChild(listItem);
+          });
+          const aiNote = data.ai_note || "";
+          reportTranslatorStatus.textContent = data.ai_generated
+            ? statusText("Explanation ready. Please confirm important decisions with your clinician.", "सार तैयार है। महत्वपूर्ण निर्णय अपने चिकित्सक से पुष्टि करें।")
+            : aiNote
+              ? `${statusText("Automated analysis is unavailable. AI note:", "स्वचालित विश्लेषण उपलब्ध नहीं है। AI नोट:")} ${aiNote}`
+              : statusText("Automated analysis is unavailable; the safety guidance below may still help.", "स्वचालित विश्लेषण उपलब्ध नहीं है; नीचे दी गई सुरक्षा जानकारी उपयोगी हो सकती है।");
+          reportTranslatorResult.classList.remove("hidden");
+        } catch (error) {
+          reportTranslatorStatus.textContent = error.message || statusText("Could not analyze these reports.", "रिपोर्ट का विश्लेषण नहीं हो सका।");
+        } finally {
+          translateReportsBtn.disabled = false;
+        }
+      });
+    }
+
+    const careGuideStatus = document.getElementById("careGuideStatus");
+    const generateCareGuideBtn = document.getElementById("generateCareGuideBtn");
+    const autoDetectCareGuideBtn = document.getElementById("autoDetectCareGuideBtn");
+    const careGuideIssueSelect = document.getElementById("careGuideIssueSelect");
+    const careGuideIssueText = document.getElementById("careGuideIssueText");
+    const careGuideVideo = document.getElementById("careGuideVideo");
+    const careGuideVideoQuery = document.getElementById("careGuideVideoQuery");
+    const careGuideVideoNote = document.getElementById("careGuideVideoNote");
+    const careGuideSearchLink = document.getElementById("careGuideSearchLink");
+    const carePostureSteps = document.getElementById("carePostureSteps");
+    const careGuideReportSummary = document.getElementById("careGuideReportSummary");
+    if (generateCareGuideBtn && autoDetectCareGuideBtn) {
+    function showCareGuideStatus(message, isError) {
+      careGuideStatus.textContent = message;
+      careGuideStatus.className = isError
+        ? "rounded-lg border border-red-800 bg-red-950/60 p-3 text-sm text-red-200"
+        : "rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300";
+      careGuideStatus.classList.remove("hidden");
+    }
+    async function requestCareGuide(autoDetect) {
+      const language = window.getAppLanguage && window.getAppLanguage() === "hi" ? "hi" : "en";
+      const issue = autoDetect ? "" : (careGuideIssueText.value.trim() || careGuideIssueSelect.value);
+      generateCareGuideBtn.disabled = true;
+      autoDetectCareGuideBtn.disabled = true;
+      showCareGuideStatus(
+        language === "hi" ? "आपकी देखभाल का मार्गदर्शन तैयार हो रहा है..." : "Preparing your care guide...",
+        false
+      );
+      try {
+        const response = await fetch({{ url_for("api_care_guide") | tojson }}, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ issue, auto_detect: autoDetect, target_lang: language })
+        });
+        const result = await response.json();
+        if (!response.ok || result.status !== "success") {
+          throw new Error(result.message || "Could not create a care guide.");
+        }
+        const data = result.data;
+        careGuideVideoQuery.textContent = data.video_title && data.video_source
+          ? `${data.video_title} · ${data.video_source}`
+          : data.video_query || "";
+        careGuideVideoNote.textContent = data.video_note || "";
+        careGuideVideoNote.classList.toggle("hidden", !data.video_note);
+        if (data.video_id && data.video_embed_url) {
+          const embedUrl = new URL(data.video_embed_url);
+          if (
+            !/^[A-Za-z0-9_-]{11}$/.test(data.video_id)
+            || embedUrl.origin !== "https://www.youtube.com"
+            || embedUrl.pathname !== `/embed/${data.video_id}`
+          ) {
+            throw new Error("The video link could not be validated.");
+          }
+          careGuideVideo.src = embedUrl.href;
+          careGuideSearchLink.classList.add("hidden");
+        } else {
+          const searchUrl = new URL(data.video_search_url);
+          if (searchUrl.origin !== "https://www.youtube.com" || searchUrl.pathname !== "/results") {
+            throw new Error("The video search link could not be validated.");
+          }
+          careGuideVideo.src = "about:blank";
+          careGuideSearchLink.href = searchUrl.href;
+          careGuideSearchLink.classList.remove("hidden");
+        }
+        carePostureSteps.textContent = "";
+        (data.posture_steps || []).slice(0, 3).forEach((step) => {
+          const item = document.createElement("li");
+          item.textContent = step;
+          carePostureSteps.appendChild(item);
+        });
+        careGuideReportSummary.textContent = "";
+        (data.report_summary || []).slice(0, 3).forEach((summary) => {
+          const item = document.createElement("li");
+          item.textContent = summary;
+          careGuideReportSummary.appendChild(item);
+        });
+        careGuideReportSummary.classList.remove("hidden");
+        const aiNote = data.ai_note || "";
+        showCareGuideStatus(
+          data.ai_generated
+            ? (language === "hi" ? "मार्गदर्शन तैयार है। महत्वपूर्ण निर्णय अपने चिकित्सक से पुष्टि करें।" : "Care guide ready. Confirm important decisions with your clinician.")
+            : aiNote
+              ? `${language === "hi" ? "स्वचालित सारांश उपलब्ध नहीं है। AI नोट:" : "Automated summary unavailable. AI note:"} ${aiNote}`
+              : (language === "hi" ? "सामान्य मार्गदर्शन तैयार है।" : "General care guidance is ready."),
+          false
+        );
+      } catch (error) {
+        showCareGuideStatus(error.message || "Could not create a care guide.", true);
+      } finally {
+        generateCareGuideBtn.disabled = false;
+        autoDetectCareGuideBtn.disabled = false;
+      }
+    }
+    generateCareGuideBtn.addEventListener("click", () => requestCareGuide(false));
+    autoDetectCareGuideBtn.addEventListener("click", () => requestCareGuide(true));
+    }
+
+    const careCameraFrame = document.getElementById("careCameraFrame");
+    if (careCameraFrame) {
+    const careCameraVideo = document.getElementById("careCameraVideo");
+    const careCameraOverlay = document.getElementById("careCameraOverlay");
+    const careCameraCanvas = document.getElementById("careCameraCanvas");
+    const careMovementBadge = document.getElementById("careMovementBadge");
+    const careMovementMetrics = document.getElementById("careMovementMetrics");
+    const careMovementBar = document.getElementById("careMovementBar");
+    const careMovementValue = document.getElementById("careMovementValue");
+    const careSymmetryBar = document.getElementById("careSymmetryBar");
+    const careSymmetryValue = document.getElementById("careSymmetryValue");
+    const careRepStability = document.getElementById("careRepStability");
+    const startCareCameraBtn = document.getElementById("startCareCameraBtn");
+    const captureCareImageBtn = document.getElementById("captureCareImageBtn");
+    const careCameraStatus = document.getElementById("careCameraStatus");
+    const careCameraResult = document.getElementById("careCameraResult");
+    const careMotionCanvas = document.createElement("canvas");
+    careMotionCanvas.width = 48;
+    careMotionCanvas.height = 32;
+    const careMotionContext = careMotionCanvas.getContext("2d", { willReadFrequently: true });
+    const careOverlayContext = careCameraOverlay.getContext("2d");
+    let careCameraStream = null;
+    let careTrackingActive = false;
+    let careAnimationFrame = 0;
+    let carePreviousLuma = null;
+    let carePreviousMovement = false;
+    let careStableSince = null;
+    let careRepCount = 0;
+    let careLastAutomaticCheck = 0;
+    let careCheckInFlight = false;
+    let careLastSpokenFeedback = "";
+    let careLastSpeechAt = 0;
+
+    function careLanguage() {
+      return window.getAppLanguage && window.getAppLanguage() === "hi" ? "hi" : "en";
+    }
+    function showCareCameraStatus(en, hi, isError) {
+      careCameraStatus.textContent = careLanguage() === "hi" ? hi : en;
+      careCameraStatus.className = isError
+        ? "rounded-lg border border-red-800 bg-red-950/60 p-3 text-sm text-red-200"
+        : "rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300";
+      careCameraStatus.classList.remove("hidden");
+    }
+    function drawCarePostureGuide(width, height) {
+      if (careCameraOverlay.width !== width || careCameraOverlay.height !== height) {
+        careCameraOverlay.width = width;
+        careCameraOverlay.height = height;
+      }
+      careOverlayContext.clearRect(0, 0, width, height);
+      careOverlayContext.strokeStyle = "rgba(52, 211, 153, 0.9)";
+      careOverlayContext.lineWidth = Math.max(2, width / 240);
+      careOverlayContext.setLineDash([width / 45, width / 65]);
+      careOverlayContext.strokeRect(width * 0.25, height * 0.08, width * 0.5, height * 0.84);
+      careOverlayContext.setLineDash([]);
+      careOverlayContext.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      careOverlayContext.lineWidth = Math.max(1, width / 420);
+      careOverlayContext.beginPath();
+      careOverlayContext.moveTo(width * 0.5, height * 0.08);
+      careOverlayContext.lineTo(width * 0.5, height * 0.92);
+      careOverlayContext.moveTo(width * 0.34, height * 0.36);
+      careOverlayContext.lineTo(width * 0.66, height * 0.36);
+      careOverlayContext.stroke();
+    }
+    function updateCareMotionMetrics(timestamp) {
+      const width = careCameraVideo.videoWidth;
+      const height = careCameraVideo.videoHeight;
+      if (!width || !height) return;
+      drawCarePostureGuide(width, height);
+      careMotionContext.drawImage(careCameraVideo, 0, 0, careMotionCanvas.width, careMotionCanvas.height);
+      const rgba = careMotionContext.getImageData(0, 0, careMotionCanvas.width, careMotionCanvas.height).data;
+      const luma = new Uint8Array(careMotionCanvas.width * careMotionCanvas.height);
+      let totalMoving = 0;
+      let leftMoving = 0;
+      let rightMoving = 0;
+      const halfWidth = careMotionCanvas.width / 2;
+      for (let pixel = 0; pixel < luma.length; pixel++) {
+        const offset = pixel * 4;
+        luma[pixel] = Math.round(rgba[offset] * 0.299 + rgba[offset + 1] * 0.587 + rgba[offset + 2] * 0.114);
+        if (carePreviousLuma && Math.abs(luma[pixel] - carePreviousLuma[pixel]) > 22) {
+          totalMoving++;
+          if (pixel % careMotionCanvas.width < halfWidth) leftMoving++;
+          else rightMoving++;
+        }
+      }
+      const movingPercent = carePreviousLuma ? totalMoving / luma.length * 100 : 0;
+      const moving = movingPercent >= 3.5;
+      const leftPercent = leftMoving / (halfWidth * careMotionCanvas.height) * 100;
+      const rightPercent = rightMoving / (halfWidth * careMotionCanvas.height) * 100;
+      const largerSide = Math.max(leftPercent, rightPercent);
+      const symmetryPercent = totalMoving
+        ? Math.max(0, 100 - Math.abs(leftPercent - rightPercent) / Math.max(largerSide, 1) * 100)
+        : null;
+
+      careMovementBar.style.width = `${Math.min(100, movingPercent)}%`;
+      careMovementValue.textContent = `${Math.round(movingPercent)}%`;
+      careSymmetryBar.style.width = symmetryPercent === null ? "0%" : `${symmetryPercent}%`;
+      careSymmetryValue.textContent = symmetryPercent === null ? "—" : `${Math.round(symmetryPercent)}%`;
+      if (moving) {
+        careMovementBadge.textContent = careLanguage() === "hi"
+          ? "🟢 गति दिखी — फ़ॉर्म का विश्लेषण हो रहा है..."
+          : "🟢 Movement Detected — Analyzing Form...";
+        careMovementBadge.className = "absolute left-2 right-2 top-2 rounded-lg bg-emerald-400/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg";
+        careStableSince = null;
+      } else {
+        careMovementBadge.textContent = careLanguage() === "hi"
+          ? "🟡 जाँच के लिए स्थिर रहें"
+          : "🟡 Hold Steady for Check";
+        careMovementBadge.className = "absolute left-2 right-2 top-2 rounded-lg bg-amber-400/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg";
+        if (careStableSince === null) careStableSince = timestamp;
+        if (carePreviousMovement) careRepCount++;
+      }
+      const stableSeconds = careStableSince === null ? 0 : Math.floor((timestamp - careStableSince) / 1000);
+      careRepStability.textContent = careLanguage() === "hi"
+        ? `अनुमानित मूवमेंट चक्र: ${careRepCount} · स्थिर समय: ${stableSeconds} सेकंड`
+        : `Estimated movement cycles: ${careRepCount} · Steady: ${stableSeconds}s`;
+      carePreviousMovement = moving;
+      carePreviousLuma = luma;
+    }
+    function speakCareFeedback(data, manualCheck) {
+      if (!("speechSynthesis" in window)) return;
+      const feedback = [data.feedback, data.suggested_adjustment].filter(Boolean).join(". ");
+      const now = Date.now();
+      if (!feedback || (!manualCheck && (feedback === careLastSpokenFeedback || now - careLastSpeechAt < 12000))) return;
+      const language = careLanguage();
+      const utterance = new SpeechSynthesisUtterance(feedback);
+      utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
+      utterance.rate = 0.95;
+      utterance.pitch = 1;
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = language === "hi"
+        ? voices.find((voice) => /Google हिन्दी|Microsoft Swara/i.test(voice.name))
+        : voices.find((voice) => /Microsoft Neerja|Google UK English Female/i.test(voice.name))
+          || voices.find((voice) => /^en-IN/i.test(voice.lang));
+      if (preferredVoice) utterance.voice = preferredVoice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+      careLastSpokenFeedback = feedback;
+      careLastSpeechAt = now;
+    }
+    async function submitCareCameraFrame(manualCheck) {
+      if (careCheckInFlight || !careCameraVideo.videoWidth) return;
+      careCheckInFlight = true;
+      const captureScale = Math.min(
+        1,
+        800 / careCameraVideo.videoWidth,
+        800 / careCameraVideo.videoHeight
+      );
+      careCameraCanvas.width = Math.round(careCameraVideo.videoWidth * captureScale);
+      careCameraCanvas.height = Math.round(careCameraVideo.videoHeight * captureScale);
+      const captureContext = careCameraCanvas.getContext("2d");
+      if (!captureContext) {
+        careCheckInFlight = false;
+        showCareCameraStatus("Could not capture an image on this device.", "इस डिवाइस पर तस्वीर नहीं ली जा सकी।", true);
+        return;
+      }
+      captureContext.drawImage(careCameraVideo, 0, 0, careCameraCanvas.width, careCameraCanvas.height);
+      showCareCameraStatus(
+        manualCheck ? "Checking a frame now..." : "Analyzing a live frame...",
+        manualCheck ? "अभी फ़्रेम की जाँच हो रही है..." : "लाइव फ़्रेम का विश्लेषण हो रहा है...",
+        false
+      );
+      careCameraResult.classList.add("hidden");
+      careCameraCanvas.toBlob(async (blob) => {
+        if (!blob) {
+          careCheckInFlight = false;
+          showCareCameraStatus("Could not prepare the camera frame.", "कैमरा फ़्रेम तैयार नहीं हो सका।", true);
+          return;
+        }
+        const payload = new FormData();
+        payload.append("task_name", document.getElementById("careTaskSelect").value);
+        payload.append("target_lang", careLanguage());
+        payload.append("image", blob, "care-task-live-frame.jpg");
+        try {
+          const response = await fetch({{ url_for("api_camera_check") | tojson }}, {
+            method: "POST",
+            body: payload
+          });
+          const result = await response.json();
+          if (!response.ok || result.status !== "success") {
+            if (response.status === 401) stopCareCamera();
+            throw new Error(result.message || "Could not check this camera frame.");
+          }
+          document.getElementById("careCameraFeedback").textContent = result.data.feedback || "";
+          document.getElementById("careCameraAdjustment").textContent = result.data.suggested_adjustment || "";
+          document.getElementById("careCameraDisclaimer").textContent = result.data.disclaimer || "";
+          careCameraResult.classList.remove("hidden");
+          const aiNote = result.data.ai_note || "";
+          showCareCameraStatus(
+            result.data.ai_generated
+              ? "Guidance updated. Follow your clinician's instructions."
+              : aiNote ? `Automated guidance unavailable. AI note: ${aiNote}` : "Automated guidance is unavailable. Follow your clinician's instructions.",
+            result.data.ai_generated
+              ? "मार्गदर्शन अपडेट हुआ। अपने चिकित्सक के निर्देशों का पालन करें।"
+              : aiNote ? `स्वचालित मार्गदर्शन उपलब्ध नहीं है। AI नोट: ${aiNote}` : "स्वचालित मार्गदर्शन उपलब्ध नहीं है। अपने चिकित्सक के निर्देशों का पालन करें।",
+            false
+          );
+          speakCareFeedback(result.data, manualCheck);
+        } catch (error) {
+          showCareCameraStatus(error.message || "Could not check this camera frame.", "कैमरा फ़्रेम की जाँच नहीं हो सकी।", true);
+        } finally {
+          careCheckInFlight = false;
+        }
+      }, "image/jpeg", 0.82);
+    }
+    function careTrackingFrame(timestamp) {
+      if (!careTrackingActive) return;
+      updateCareMotionMetrics(timestamp);
+      if (!careCheckInFlight && timestamp - careLastAutomaticCheck >= 4000) {
+        careLastAutomaticCheck = timestamp;
+        submitCareCameraFrame(false);
+      }
+      careAnimationFrame = requestAnimationFrame(careTrackingFrame);
+    }
+    function stopCareCamera() {
+      careTrackingActive = false;
+      if (careAnimationFrame) cancelAnimationFrame(careAnimationFrame);
+      careAnimationFrame = 0;
+      if (careCameraStream) {
+        careCameraStream.getTracks().forEach((track) => track.stop());
+        careCameraStream = null;
+      }
+      careCameraVideo.srcObject = null;
+      careCameraFrame.classList.add("hidden");
+      careMovementMetrics.classList.add("hidden");
+      captureCareImageBtn.disabled = true;
+      startCareCameraBtn.disabled = false;
+      startCareCameraBtn.textContent = careLanguage() === "hi"
+        ? "▶️ लाइव मूवमेंट ट्रैकिंग शुरू करें"
+        : "▶️ Start Live Movement Tracking";
+      carePreviousLuma = null;
+      carePreviousMovement = false;
+      careStableSince = null;
+      careOverlayContext.clearRect(0, 0, careCameraOverlay.width, careCameraOverlay.height);
+    }
+    startCareCameraBtn.addEventListener("click", async () => {
+      if (careTrackingActive) {
+        stopCareCamera();
+        showCareCameraStatus("Live tracking and camera uploads stopped.", "लाइव ट्रैकिंग और कैमरा अपलोड बंद हैं।", false);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCareCameraStatus("Camera access is not available in this browser.", "इस ब्राउज़र में कैमरा उपलब्ध नहीं है।", true);
+        return;
+      }
+      startCareCameraBtn.disabled = true;
+      try {
+        careCameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        careCameraVideo.srcObject = careCameraStream;
+        await careCameraVideo.play();
+        careCameraFrame.classList.remove("hidden");
+        careMovementMetrics.classList.remove("hidden");
+        captureCareImageBtn.disabled = false;
+        careTrackingActive = true;
+        carePreviousLuma = null;
+        carePreviousMovement = false;
+        careStableSince = null;
+        careRepCount = 0;
+        careLastAutomaticCheck = performance.now();
+        startCareCameraBtn.textContent = careLanguage() === "hi"
+          ? "⏹ लाइव मूवमेंट ट्रैकिंग रोकें"
+          : "⏹ Stop Live Movement Tracking";
+        showCareCameraStatus(
+          "Live tracking is on. A frame is sent for analysis every 4 seconds.",
+          "लाइव ट्रैकिंग चालू है। हर 4 सेकंड में एक फ़्रेम विश्लेषण के लिए भेजा जाएगा।",
+          false
+        );
+        careAnimationFrame = requestAnimationFrame(careTrackingFrame);
+      } catch (error) {
+        stopCareCamera();
+        showCareCameraStatus("Camera access was denied or unavailable. Check device permissions.", "कैमरा अनुमति नहीं मिली या उपलब्ध नहीं है। डिवाइस की अनुमति जाँचें।", true);
+      } finally {
+        startCareCameraBtn.disabled = false;
+      }
+    });
+    captureCareImageBtn.addEventListener("click", () => {
+      if (!careTrackingActive) {
+        showCareCameraStatus("Start live tracking before requesting an instant check.", "तुरंत जाँच के लिए पहले लाइव ट्रैकिंग शुरू करें।", true);
+        return;
+      }
+      submitCareCameraFrame(true);
+    });
+    window.addEventListener("pagehide", stopCareCamera);
     }
 
     // Report Zoom Modal
