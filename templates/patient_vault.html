@@ -43,7 +43,7 @@
           ← Role Portal
         </a>
         {% if patient %}
-          <form method="POST" action="{{ url_for('patient_logout') }}" class="inline">
+          <form id="patientLogoutForm" method="POST" action="{{ url_for('patient_logout') }}" class="inline">
             <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white transition" data-en="Log out" data-hi="लॉग आउट">
               🔒 Lock &amp; Logout
             </button>
@@ -993,6 +993,53 @@
       </section>
     {% endif %}
   </main>
+
+  {% if patient %}
+  <style>
+    .portal-assistant-window { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    .portal-assistant-messages { background: #f8fafc; }
+    .portal-assistant-bubble { background: #e2e8f0; color: #0f172a; }
+    .portal-assistant-input { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    .portal-assistant-window > header, .portal-assistant-window > form { border-color: #cbd5e1; }
+    html[data-theme="dark"] .portal-assistant-window { background: #0f172a; color: #f8fafc; border-color: #334155; }
+    html[data-theme="dark"] .portal-assistant-messages { background: #020617; }
+    html[data-theme="dark"] .portal-assistant-bubble { background: #1e293b; color: #f1f5f9; }
+    html[data-theme="dark"] .portal-assistant-input { background: #020617; color: #f8fafc; border-color: #475569; }
+    html[data-theme="dark"] .portal-assistant-window > header, html[data-theme="dark"] .portal-assistant-window > form { border-color: #334155; }
+  </style>
+  <div id="portalAssistantRoot" class="fixed bottom-5 right-5 z-50">
+    <button id="portalAssistantToggle" type="button" aria-expanded="false" aria-controls="portalAssistantDrawer"
+      class="rounded-full bg-emerald-600 hover:bg-emerald-500 px-4 py-3 text-sm font-bold text-white shadow-xl shadow-emerald-950/40"
+      data-en="💬 AI Assistant" data-hi="💬 AI सहायक">💬 AI Assistant</button>
+    <section id="portalAssistantDrawer" class="portal-assistant-window hidden absolute bottom-16 right-0 flex h-[70vh] w-[calc(100vw-2.5rem)] max-h-[70vh] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:w-96"
+      role="dialog" aria-label="AI Personal Assistant" data-en-aria-label="AI Personal Assistant" data-hi-aria-label="AI व्यक्तिगत सहायक">
+      <header class="flex items-start justify-between gap-3 border-b border-slate-300 p-4 dark:border-slate-700">
+        <div>
+          <h2 class="text-sm font-bold" data-en="AI Personal Assistant" data-hi="AI व्यक्तिगत सहायक">AI Personal Assistant</h2>
+          <p class="mt-1 text-[11px] opacity-70" data-en="Local-only replies using your authorized portal records." data-hi="आपके अधिकृत पोर्टल रिकॉर्ड से स्थानीय उत्तर।">Local-only replies using your authorized portal records.</p>
+        </div>
+        <button id="portalAssistantClose" type="button" class="rounded-lg px-2 py-1 text-sm hover:bg-slate-500/20" aria-label="Close assistant" data-en-aria-label="Close assistant" data-hi-aria-label="सहायक बंद करें">✕</button>
+      </header>
+      <div id="portalAssistantMessages" class="portal-assistant-messages min-h-24 flex-1 space-y-2 overflow-y-auto p-3" aria-live="polite"></div>
+      <p id="portalAssistantLoading" class="hidden px-3 pb-2 text-xs opacity-70" role="status" data-en="Preparing a private answer…" data-hi="निजी उत्तर तैयार हो रहा है…">Preparing a private answer…</p>
+      <div class="flex flex-wrap gap-1.5 px-3 pb-2">
+        <button type="button" class="portal-assistant-chip rounded-full border border-emerald-700 px-2.5 py-1 text-[11px] hover:bg-emerald-500/10"
+          data-en-question="Summarize my medicines" data-hi-question="मेरी दवाओं का सारांश दें" data-en="Summarize my medicines" data-hi="मेरी दवाओं का सारांश">Summarize my medicines</button>
+        <button type="button" class="portal-assistant-chip rounded-full border border-emerald-700 px-2.5 py-1 text-[11px] hover:bg-emerald-500/10"
+          data-en-question="Who scanned my QR?" data-hi-question="मेरा QR किसने स्कैन किया?" data-en="Who scanned my QR?" data-hi="मेरा QR किसने स्कैन किया?">Who scanned my QR?</button>
+        <button type="button" class="portal-assistant-chip rounded-full border border-emerald-700 px-2.5 py-1 text-[11px] hover:bg-emerald-500/10"
+          data-en-question="List my family links" data-hi-question="मेरे परिवार लिंक दिखाएँ" data-en="List my family links" data-hi="मेरे परिवार लिंक दिखाएँ">List my family links</button>
+      </div>
+      <form id="portalAssistantForm" class="flex items-end gap-2 border-t border-slate-300 p-3 dark:border-slate-700">
+        <textarea id="portalAssistantQuestion" rows="1" maxlength="500" required
+          class="portal-assistant-input min-h-10 flex-1 resize-none rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+          placeholder="Ask about your records…" data-en-placeholder="Ask about your records…" data-hi-placeholder="अपने रिकॉर्ड के बारे में पूछें…"></textarea>
+        <button type="submit" class="rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-500" data-en="Send" data-hi="भेजें">Send</button>
+      </form>
+    </section>
+  </div>
+  <script src="{{ url_for('static', filename='portal-assistant.js') }}" defer></script>
+  {% endif %}
 
   <!-- Image Zoom Modal for Patient Reports -->
   <div id="patientZoomModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">

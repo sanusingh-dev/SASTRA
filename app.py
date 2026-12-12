@@ -37,6 +37,7 @@ from werkzeug.utils import secure_filename
 from crypto_vault import decrypt_field, encrypt_field, has_wrapped_key, is_encrypted_field
 from ai_engine import (
     analyze_multiple_reports,
+    answer_portal_assistant,
     check_patient_task_image,
     extract_medical_data,
     generate_care_guide,
@@ -1934,6 +1935,296 @@ def api_translate_reports():
     if result.get("ai_note"):
         response_payload["message"] = f"AI note: {result['ai_note']}"
     return jsonify(response_payload)
+
+
+def _assistant_patient_context(
+    conn: DatabaseConnection,
+    health_id: str,
+    family_owner_health_id: str,
+) -> Optional[Dict[str, Any]]:
+    patient_row = conn.execute(
+        """
+        SELECT health_id, full_name, blood_group, allergies, medications,
+               conditions, contact_name, contact_phone
+        FROM patients WHERE health_id = ?
+        """,
+        (health_id,),
+    ).fetchone()
+    if patient_row is None:
+        return None
+
+    if family_owner_health_id != health_id:
+        linked = conn.execute(
+            "SELECT 1 FROM family_links WHERE owner_health_id = ? AND member_health_id = ?",
+            (family_owner_health_id, health_id),
+        ).fetchone()
+        if linked is None:
+            family_owner_health_id = health_id
+
+    append_audit_log(conn, health_id, "Patient AI Assistant Access")
+    patient = dict(patient_row)
+    patient["medications"] = decrypt_field(str(patient.get("medications") or ""))
+    patient["conditions"] = decrypt_field(str(patient.get("conditions") or ""))
+
+    family_rows = conn.execute(
+        """
+        SELECT p.health_id, p.full_name, p.blood_group, fl.relationship
+        FROM family_links AS fl
+        JOIN patients AS p ON p.health_id = fl.member_health_id
+        WHERE fl.owner_health_id = ?
+        ORDER BY fl.id
+        """,
+        (family_owner_health_id,),
+    ).fetchall()
+    family_members = [
+        {
+            "full_name": member["full_name"],
+            "blood_group": member["blood_group"],
+            "relationship": member["relationship"],
+        }
+        for member in family_rows
+        if member["health_id"] != health_id
+    ]
+    if family_owner_health_id != health_id:
+        owner_row = conn.execute(
+            "SELECT full_name, blood_group FROM patients WHERE health_id = ?",
+            (family_owner_health_id,),
+        ).fetchone()
+        if owner_row is not None:
+            family_members.insert(0, {
+                "full_name": owner_row["full_name"],
+                "blood_group": owner_row["blood_group"],
+                "relationship": "Account holder",
+            })
+
+    report_rows = conn.execute(
+        """
+        SELECT report_title, ai_summary, uploaded_at
+        FROM medical_reports
+        WHERE health_id = ?
+        ORDER BY id DESC
+        LIMIT 10
+        """,
+        (health_id,),
+    ).fetchall()
+    reports = [
+        {
+            "report_title": decrypt_field(str(report["report_title"] or "")),
+            "ai_summary": decrypt_field(str(report["ai_summary"] or "")),
+            "uploaded_at": report["uploaded_at"],
+        }
+        for report in report_rows
+    ]
+    audit_rows = conn.execute(
+        """
+        SELECT accessor_role, accessed_at
+        FROM audit_logs
+        WHERE health_id = ?
+        ORDER BY id DESC
+        LIMIT 20
+        """,
+        (health_id,),
+    ).fetchall()
+    handover_rows = conn.execute(
+        """
+        SELECT responder_name, responder_relation, biometric_method,
+               recorded_at, charge_status
+        FROM emergency_handovers
+        WHERE health_id = ?
+        ORDER BY id DESC
+        LIMIT 10
+        """,
+        (health_id,),
+    ).fetchall()
+    handovers = [
+        {
+            "responder_name": decrypt_field(str(item["responder_name"] or "")),
+            "responder_relation": item["responder_relation"],
+            "biometric_method": item["biometric_method"],
+            "recorded_at": item["recorded_at"],
+            "charge_status": item["charge_status"],
+        }
+        for item in handover_rows
+    ]
+    return {
+        "patient": patient,
+        "family_members": family_members,
+        "reports": reports,
+        "audit_logs": [dict(item) for item in audit_rows],
+        "handovers": handovers,
+    }
+
+
+def _assistant_doctor_context(
+    conn: DatabaseConnection,
+    doctor_id: str,
+) -> Optional[Dict[str, Any]]:
+    doctor_row = conn.execute(
+        """
+        SELECT doctor_id, doctor_name, specialization, hospital_name, city
+        FROM doctors WHERE doctor_id = ?
+        """,
+        (doctor_id,),
+    ).fetchone()
+    if doctor_row is None:
+        return None
+    doctor = dict(doctor_row)
+    context: Dict[str, Any] = {"doctor": doctor, "active_visit": None}
+
+    try:
+        grant_expires_at = float(session.get("doctor_grant_expires_at", 0))
+    except (TypeError, ValueError):
+        grant_expires_at = 0
+    health_id = session.get("doctor_grant_health_id")
+    visit_mode = session.get("doctor_grant_visit_mode")
+    clinical_scope = session.get("doctor_grant_clinical_scope", "General")
+    specialization_matches = _specialization_matches_scope(
+        str(doctor.get("specialization") or ""),
+        str(clinical_scope or "General"),
+    )
+    if (
+        not health_id
+        or grant_expires_at <= time.time()
+        or visit_mode not in {"OPD", "EMERGENCY"}
+        or (not specialization_matches and not session.get("doctor_grant_override"))
+    ):
+        if health_id or grant_expires_at:
+            _clear_doctor_grant()
+        return context
+
+    if visit_mode == "OPD":
+        patient_row = conn.execute(
+            """
+            SELECT full_name, blood_group, allergies, medications
+            FROM patients WHERE health_id = ?
+            """,
+            (health_id,),
+        ).fetchone()
+    else:
+        patient_row = conn.execute(
+            """
+            SELECT full_name, blood_group, allergies, medications, conditions,
+                   hindi_summary
+            FROM patients WHERE health_id = ?
+            """,
+            (health_id,),
+        ).fetchone()
+    if patient_row is None:
+        _clear_doctor_grant()
+        return context
+
+    patient = dict(patient_row)
+    for field_name in ("medications",):
+        patient[field_name] = decrypt_field(str(patient.get(field_name) or ""))
+    if visit_mode == "EMERGENCY":
+        for field_name in ("conditions", "hindi_summary"):
+            patient[field_name] = decrypt_field(str(patient.get(field_name) or ""))
+
+    report_limit = 1 if visit_mode == "OPD" else 10
+    report_rows = conn.execute(
+        """
+        SELECT report_title, ai_summary, uploaded_at
+        FROM medical_reports
+        WHERE health_id = ?
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (health_id, report_limit),
+    ).fetchall()
+    reports = [
+        {
+            "report_title": decrypt_field(str(report["report_title"] or "")),
+            "ai_summary": decrypt_field(str(report["ai_summary"] or "")),
+            "uploaded_at": report["uploaded_at"],
+        }
+        for report in report_rows
+    ]
+
+    handovers: List[Dict[str, Any]] = []
+    if visit_mode == "EMERGENCY":
+        handover_rows = conn.execute(
+            """
+            SELECT responder_name, responder_relation, recorded_at, charge_status
+            FROM emergency_handovers
+            WHERE health_id = ?
+            ORDER BY id DESC
+            LIMIT 20
+            """,
+            (health_id,),
+        ).fetchall()
+        handovers = [
+            {
+                "responder_name": decrypt_field(str(item["responder_name"] or "")),
+                "responder_relation": item["responder_relation"],
+                "recorded_at": item["recorded_at"],
+                "charge_status": item["charge_status"],
+            }
+            for item in handover_rows
+        ]
+
+    append_audit_log(
+        conn,
+        str(health_id),
+        f"{doctor['doctor_name']} ({doctor['hospital_name']}) - "
+        f"AI Assistant Access; visit_mode={visit_mode}",
+    )
+    context["active_visit"] = {
+        "visit_mode": visit_mode,
+        "patient": patient,
+        "reports": reports,
+        "handovers": handovers,
+    }
+    return context
+
+
+@app.route("/api/assistant", methods=["POST"])
+def api_portal_assistant():
+    """Provide an in-process assistant with authenticated, role-limited context."""
+    if not request.is_json:
+        return jsonify({"error": "Send a JSON request."}), 400
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Send a JSON object."}), 400
+    question = payload.get("question")
+    if not isinstance(question, str) or not question.strip() or len(question) > 500:
+        return jsonify({"error": "Enter a question of 1–500 characters."}), 400
+    target_lang = "hi" if payload.get("lang") == "hi" else "en"
+
+    patient_health_id = session.get("patient_health_id")
+    if patient_health_id:
+        family_owner_health_id = (
+            session.get("patient_family_owner_health_id") or patient_health_id
+        )
+        with get_db_connection() as conn:
+            context_data = _assistant_patient_context(
+                conn,
+                str(patient_health_id),
+                str(family_owner_health_id),
+            )
+        if context_data is None:
+            session.pop("patient_health_id", None)
+            session.pop("patient_family_owner_health_id", None)
+            return jsonify({"error": "Please sign in first."}), 401
+        role = "patient"
+    else:
+        doctor_id = session.get("doctor_id")
+        if not doctor_id:
+            return jsonify({"error": "Please sign in first."}), 401
+        with get_db_connection() as conn:
+            context_data = _assistant_doctor_context(conn, str(doctor_id))
+        if context_data is None:
+            session.pop("doctor_id", None)
+            _clear_doctor_grant()
+            return jsonify({"error": "Please sign in first."}), 401
+        role = "doctor"
+
+    answer = answer_portal_assistant(
+        question.strip(),
+        role,
+        context_data,
+        target_lang,
+    )
+    return jsonify({"answer": answer})
 
 
 @app.route("/api/camera-check", methods=["POST"])

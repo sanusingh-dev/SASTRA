@@ -58,6 +58,286 @@ def _language_name(target_lang: str) -> str:
     return "Hindi" if (target_lang or "").lower().startswith("hi") else "English"
 
 
+def answer_portal_assistant(
+    question: str,
+    role: str,
+    context_data: dict,
+    target_lang: str = "en",
+) -> str:
+    """Answer from a role-scoped context locally without sending data to an API."""
+    hindi = (target_lang or "en").lower().startswith("hi")
+    question_text = (question or "").strip().lower()
+    patient = context_data.get("patient") or {}
+    family_members = context_data.get("family_members") or []
+    reports = context_data.get("reports") or []
+    audit_logs = context_data.get("audit_logs") or []
+    handovers = context_data.get("handovers") or []
+    doctor = context_data.get("doctor") or {}
+    active_visit = context_data.get("active_visit")
+    missing = "दर्ज नहीं है।" if hindi else "Not recorded."
+
+    def field(record: dict, key: str) -> str:
+        value = record.get(key)
+        return str(value).strip() if value is not None and str(value).strip() else missing
+
+    def finish(answer: str) -> str:
+        note = (
+            "यह उत्तर पोर्टल रिकॉर्ड का सूचना-सहायता हेतु सारांश है और "
+            "चिकित्सकीय निर्णय का विकल्प नहीं है।"
+            if hindi
+            else "This summarizes portal records for informational support and does not replace clinical judgment."
+        )
+        return f"{answer}\n\n{note}"
+
+    secret_terms = (
+        "pin", "password", "key", "ciphertext", "token", "hash",
+        "पासवर्ड", "कुंजी", "टोकन", "हैश",
+    )
+    if any(term in question_text for term in secret_terms):
+        answer = (
+            "मैं प्रमाणीकरण रहस्य या क्रिप्टोग्राफ़िक डेटा नहीं दिखा सकता।"
+            if hindi
+            else "I can't provide authentication secrets or cryptographic data."
+        )
+        return finish(answer)
+
+    if role == "patient":
+        if any(term in question_text for term in ("family", "परिवार", "लिंक")):
+            if family_members:
+                details = [
+                    f"{field(member, 'full_name')} — {field(member, 'relationship')}; "
+                    f"{'रक्त समूह' if hindi else 'blood group'}: {field(member, 'blood_group')}"
+                    for member in family_members[:20]
+                ]
+                answer = (
+                    ("आपके लिंक किए गए परिवार सदस्य:\n" if hindi else "Your linked family members:\n")
+                    + "\n".join(f"• {item}" for item in details)
+                )
+            else:
+                answer = "अभी कोई परिवार सदस्य लिंक नहीं है।" if hindi else "No family members are linked."
+            return finish(answer)
+
+        if any(term in question_text for term in ("scan", "scanned", "qr", "स्कैन", "किसने")):
+            scans = [
+                log for log in audit_logs
+                if "qr" in str(log.get("accessor_role", "")).lower()
+                or "emergency" in str(log.get("accessor_role", "")).lower()
+            ]
+            if scans:
+                details = [
+                    f"{field(log, 'accessor_role')} — {field(log, 'accessed_at')}"
+                    for log in scans[:10]
+                ]
+                answer = (
+                    ("हाल की आपातकालीन पहुँच:\n" if hindi else "Recent emergency access:\n")
+                    + "\n".join(f"• {item}" for item in details)
+                )
+            else:
+                answer = (
+                    "हाल की QR स्कैन जानकारी दर्ज नहीं है।"
+                    if hindi
+                    else "No recent QR scan information is recorded."
+                )
+            return finish(answer)
+
+        if any(term in question_text for term in ("medicine", "medication", "दवा", "दवाइ")):
+            answer = (
+                f"आपकी प्रोफ़ाइल में दर्ज दवाएँ: {field(patient, 'medications')}"
+                if hindi
+                else f"Medicines listed in your profile: {field(patient, 'medications')}"
+            )
+            return finish(answer)
+
+        if any(term in question_text for term in ("allerg", "एलर्जी")):
+            answer = (
+                f"आपकी प्रोफ़ाइल में दर्ज एलर्जी: {field(patient, 'allergies')}"
+                if hindi
+                else f"Allergies listed in your profile: {field(patient, 'allergies')}"
+            )
+            return finish(answer)
+
+        if any(term in question_text for term in ("condition", "स्थित", "बीमारी", "रोग")):
+            answer = (
+                f"आपकी प्रोफ़ाइल में दर्ज स्वास्थ्य स्थितियाँ: {field(patient, 'conditions')}"
+                if hindi
+                else f"Conditions listed in your profile: {field(patient, 'conditions')}"
+            )
+            return finish(answer)
+
+        if any(term in question_text for term in ("blood group", "blood type", "रक्त समूह")):
+            answer = (
+                f"आपकी प्रोफ़ाइल में दर्ज रक्त समूह: {field(patient, 'blood_group')}"
+                if hindi
+                else f"Blood group listed in your profile: {field(patient, 'blood_group')}"
+            )
+            return finish(answer)
+
+        if any(term in question_text for term in ("report", "रिपोर्ट")):
+            if reports:
+                details = [
+                    f"{field(report, 'report_title')} — {field(report, 'ai_summary')}"
+                    for report in reports[:10]
+                ]
+                answer = (
+                    ("आपकी हाल की रिपोर्टें:\n" if hindi else "Your recent reports:\n")
+                    + "\n".join(f"• {item}" for item in details)
+                )
+            else:
+                answer = "कोई रिपोर्ट सारांश उपलब्ध नहीं है।" if hindi else "No report summaries are available."
+            return finish(answer)
+
+        if any(term in question_text for term in ("contact", "संपर्क")):
+            answer = (
+                f"आपातकालीन संपर्क: {field(patient, 'contact_name')} · {field(patient, 'contact_phone')}"
+                if hindi
+                else f"Emergency contact: {field(patient, 'contact_name')} · {field(patient, 'contact_phone')}"
+            )
+            return finish(answer)
+
+        if any(term in question_text for term in ("responder", "handover", "brought", "हैंडओवर", "कौन लाया")):
+            if handovers:
+                details = [
+                    f"{field(item, 'responder_name')} — {field(item, 'responder_relation')} · "
+                    f"{field(item, 'charge_status')} · {field(item, 'recorded_at')}"
+                    for item in handovers[:10]
+                ]
+                answer = (
+                    ("आपातकालीन हैंडओवर रिकॉर्ड:\n" if hindi else "Emergency handover records:\n")
+                    + "\n".join(f"• {item}" for item in details)
+                )
+            else:
+                answer = "कोई हैंडओवर रिकॉर्ड उपलब्ध नहीं है।" if hindi else "No handover records are available."
+            return finish(answer)
+
+        if any(term in question_text for term in (
+            "recent access", "access history", "accessed", "who viewed",
+            "doctor access", "पहुँच इतिहास", "किसने देखा", "किसने रिकॉर्ड",
+        )):
+            if audit_logs:
+                details = [
+                    f"{field(item, 'accessor_role')} — {field(item, 'accessed_at')}"
+                    for item in audit_logs[:10]
+                ]
+                answer = (
+                    ("हाल की पहुँच:\n" if hindi else "Recent access:\n")
+                    + "\n".join(f"• {item}" for item in details)
+                )
+            else:
+                answer = "पहुँच इतिहास उपलब्ध नहीं है।" if hindi else "No access history is available."
+            return finish(answer)
+
+        answer = (
+            f"प्रोफ़ाइल सारांश — नाम: {field(patient, 'full_name')}; रक्त समूह: "
+            f"{field(patient, 'blood_group')}; एलर्जी: {field(patient, 'allergies')}; "
+            f"दवाएँ: {field(patient, 'medications')}."
+            if hindi
+            else f"Profile summary — name: {field(patient, 'full_name')}; blood group: "
+            f"{field(patient, 'blood_group')}; allergies: {field(patient, 'allergies')}; "
+            f"medicines: {field(patient, 'medications')}."
+        )
+        return finish(answer)
+
+    if role == "doctor":
+        if active_visit is None:
+            answer = (
+                f"डॉक्टर प्रोफ़ाइल: {field(doctor, 'doctor_name')} · "
+                f"{field(doctor, 'specialization')} · {field(doctor, 'hospital_name')}। "
+                "कोई सक्रिय मरीज़ विज़िट उपलब्ध नहीं है।"
+                if hindi
+                else f"Doctor profile: {field(doctor, 'doctor_name')} · "
+                f"{field(doctor, 'specialization')} · {field(doctor, 'hospital_name')}. "
+                "No active patient visit is available."
+            )
+            return finish(answer)
+
+        visit_patient = active_visit.get("patient") or {}
+        visit_mode = str(active_visit.get("visit_mode") or "OPD")
+        if any(term in question_text for term in ("pending", "handover", "हैंडओवर", "लंबित")):
+            if visit_mode == "OPD":
+                answer = (
+                    "OPD दायरे में हैंडओवर रिकॉर्ड उपलब्ध नहीं हैं।"
+                    if hindi
+                    else "Handover records are outside the OPD assistant scope."
+                )
+            else:
+                pending = [
+                    handover for handover in (active_visit.get("handovers") or [])
+                    if str(handover.get("charge_status", "")).upper() == "PENDING_CONFIRMATION"
+                ]
+                if pending:
+                    details = [
+                        f"{field(item, 'responder_name')} — {field(item, 'responder_relation')} · "
+                        f"{field(item, 'recorded_at')}"
+                        for item in pending[:10]
+                    ]
+                    answer = (
+                        ("लंबित हैंडओवर:\n" if hindi else "Pending handovers:\n")
+                        + "\n".join(f"• {item}" for item in details)
+                    )
+                else:
+                    answer = (
+                        "इस सक्रिय विज़िट में कोई लंबित हैंडओवर नहीं है।"
+                        if hindi
+                        else "There are no pending handovers in this active visit."
+                    )
+            return finish(answer)
+
+        if any(term in question_text for term in ("allerg", "एलर्जी", "flag")):
+            answer = (
+                f"एलर्जी रिकॉर्ड: {field(visit_patient, 'allergies')}."
+                if hindi
+                else f"Allergy record: {field(visit_patient, 'allergies')}."
+            )
+            return finish(answer)
+
+        if visit_mode == "OPD" and any(
+            term in question_text for term in ("condition", "diagnos", "स्थित", "निदान", "बीमारी")
+        ):
+            answer = (
+                "यह OPD विज़िट है; स्वास्थ्य स्थितियाँ इस दायरे में उपलब्ध नहीं हैं।"
+                if hindi
+                else "This is an OPD visit; conditions are outside the authorized assistant scope."
+            )
+            return finish(answer)
+
+        summary_parts = [
+            f"{'मरीज़' if hindi else 'Patient'}: {field(visit_patient, 'full_name')}",
+            f"{'विज़िट मोड' if hindi else 'visit mode'}: {visit_mode}",
+            f"{'रक्त समूह' if hindi else 'blood group'}: {field(visit_patient, 'blood_group')}",
+            f"{'एलर्जी' if hindi else 'allergies'}: {field(visit_patient, 'allergies')}",
+            f"{'दवाएँ' if hindi else 'medicines'}: {field(visit_patient, 'medications')}",
+        ]
+        if visit_mode == "EMERGENCY":
+            summary_parts.append(
+                f"{'स्वास्थ्य स्थितियाँ' if hindi else 'conditions'}: "
+                f"{field(visit_patient, 'conditions')}"
+            )
+        if active_visit.get("reports"):
+            latest = active_visit["reports"][0]
+            summary_parts.append(
+                f"{'रिपोर्ट' if hindi else 'latest report'}: "
+                f"{field(latest, 'report_title')} — {field(latest, 'ai_summary')}"
+            )
+        if visit_mode == "EMERGENCY" and active_visit.get("handovers"):
+            latest_handover = active_visit["handovers"][0]
+            summary_parts.append(
+                f"{'हैंडओवर स्थिति' if hindi else 'handover status'}: "
+                f"{field(latest_handover, 'charge_status')} · "
+                f"{field(latest_handover, 'responder_name')} · "
+                f"{field(latest_handover, 'responder_relation')} · "
+                f"{field(latest_handover, 'recorded_at')}"
+            )
+        answer = (
+            ("सक्रिय विज़िट सारांश — " if hindi else "Active visit summary — ")
+            + "; ".join(summary_parts)
+            + "."
+        )
+        return finish(answer)
+
+    answer = "इस सत्र के लिए सहायक उपलब्ध नहीं है।" if hindi else "The assistant is unavailable for this session."
+    return finish(answer)
+
+
 def _short_ai_error_reason(error: Exception) -> str:
     if isinstance(error, FutureTimeoutError):
         return "Gemini request timed out."
