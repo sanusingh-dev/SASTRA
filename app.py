@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import random
@@ -23,6 +24,7 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from ai_engine import extract_medical_data, generate_responder_brief
@@ -35,6 +37,7 @@ UPLOAD_DIR = BASE_DIR / "static" / "uploads"
 REPORT_DIR = BASE_DIR / "static" / "reports"
 QR_DIR = BASE_DIR / "static" / "qrcodes"
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+PASSWORD_HASH_METHOD = "pbkdf2:sha256"
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "mediai-dual-portal-vault-secret-2026")
@@ -52,9 +55,14 @@ def get_db_connection() -> sqlite3.Connection:
     return conn
 
 
+def _hash_secret(secret: str) -> str:
+    return generate_password_hash(secret, method=PASSWORD_HASH_METHOD)
+
+
 def init_db() -> None:
-    """Initialize isolated tables for patients, medical_reports, and audit_logs."""
+    """Initialize application tables and upgrade legacy plaintext patient PINs."""
     with get_db_connection() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS patients (
@@ -95,6 +103,41 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS doctors (
+                doctor_id TEXT PRIMARY KEY,
+                doctor_name TEXT NOT NULL,
+                hospital_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO doctors
+                (doctor_id, doctor_name, hospital_name, password_hash)
+            VALUES (?, ?, ?, ?)
+            """,
+            ("DOC-101", "Dr. Sharma", "City Hospital", _hash_secret("doc123")),
+        )
+        patient_rows = conn.execute(
+            "SELECT health_id, pin_code FROM patients"
+        ).fetchall()
+        for patient_row in patient_rows:
+            stored_pin = patient_row["pin_code"] or ""
+            hash_parts = stored_pin.split("$")
+            is_password_hash = (
+                len(hash_parts) == 3
+                and hash_parts[0].startswith(("scrypt:", "pbkdf2:"))
+                and bool(hash_parts[1])
+                and bool(hash_parts[2])
+            )
+            if not is_password_hash:
+                conn.execute(
+                    "UPDATE patients SET pin_code = ? WHERE health_id = ?",
+                    (_hash_secret(stored_pin), patient_row["health_id"]),
+                )
         conn.commit()
 
 
@@ -248,7 +291,7 @@ def patient_portal():
                     (
                         health_id,
                         full_name,
-                        pin_code,
+                        _hash_secret(pin_code),
                         blood_group,
                         allergies,
                         medications,
@@ -291,7 +334,7 @@ def patient_portal():
                 flash(f"No Patient Health Vault found for ID '{health_id}'.", "error")
                 return redirect(url_for("patient_portal"))
 
-            if not biometric_verified and pin_code != (row["pin_code"] or "").strip():
+            if not biometric_verified and not check_password_hash(row["pin_code"], pin_code):
                 flash("Incorrect PIN Code. Use your Doctor/Vault PIN or Biometric Thumbprint.", "error")
                 return redirect(url_for("patient_portal"))
 
@@ -413,10 +456,80 @@ def patient_logout():
     return redirect(url_for("patient_portal"))
 
 
+@app.route("/patient/regenerate-pin", methods=["POST"])
+def regenerate_patient_pin():
+    """Change the active patient's PIN without exposing its stored hash."""
+    active_id = session.get("patient_health_id")
+    new_pin = (request.form.get("pin_code") or "").strip()
+    if not active_id:
+        flash("Please log in before changing your PIN.", "error")
+        return redirect(url_for("patient_portal"))
+    if not new_pin:
+        flash("Enter a new PIN to regenerate access.", "error")
+        return redirect(url_for("patient_portal"))
+
+    with get_db_connection() as conn:
+        updated = conn.execute(
+            "UPDATE patients SET pin_code = ? WHERE health_id = ?",
+            (_hash_secret(new_pin), active_id),
+        ).rowcount
+        conn.commit()
+    if not updated:
+        session.pop("patient_health_id", None)
+        flash("Patient vault was not found. Please log in again.", "error")
+    else:
+        flash("Your PIN was changed. The previous PIN can no longer unlock your vault.", "success")
+    return redirect(url_for("patient_portal"))
+
+
+@app.route("/patient/delete-report/<int:report_id>", methods=["POST"])
+def delete_patient_report(report_id: int):
+    """Delete an uploaded report only when it belongs to the active patient."""
+    active_id = session.get("patient_health_id")
+    if not active_id:
+        flash("Please log in before deleting a report.", "error")
+        return redirect(url_for("patient_portal"))
+
+    with get_db_connection() as conn:
+        report = conn.execute(
+            "SELECT id, image_path FROM medical_reports WHERE id = ? AND health_id = ?",
+            (report_id, active_id),
+        ).fetchone()
+        if report is None:
+            abort(404)
+
+        image_path = (BASE_DIR / "static" / report["image_path"]).resolve()
+        if image_path.parent != REPORT_DIR.resolve():
+            abort(400, description="Invalid report image path.")
+        if image_path.is_file():
+            image_path.unlink()
+        conn.execute(
+            "DELETE FROM medical_reports WHERE id = ? AND health_id = ?",
+            (report_id, active_id),
+        )
+        conn.commit()
+
+    flash("Medical report deleted.", "success")
+    return redirect(url_for("patient_portal"))
+
+
 @app.route("/doctor", methods=["GET", "POST"])
 def doctor_portal():
-    """Separate Doctor Clinical Portal protected by Health ID + Biometric verification."""
+    """Authenticated doctor portal with patient biometric or PIN verification."""
     local_ip = get_local_ip()
+    doctor_id = session.get("doctor_id")
+    doctor = None
+    if doctor_id:
+        with get_db_connection() as conn:
+            doctor_row = conn.execute(
+                "SELECT doctor_id, doctor_name, hospital_name FROM doctors WHERE doctor_id = ?",
+                (doctor_id,),
+            ).fetchone()
+        if doctor_row is None:
+            session.pop("doctor_id", None)
+        else:
+            doctor = dict(doctor_row)
+
     patient = None
     reports: List[Dict[str, Any]] = []
     error_message: Optional[str] = None
@@ -424,14 +537,73 @@ def doctor_portal():
     searched_id = ""
 
     if request.method == "POST":
+        action = (request.form.get("action") or "").strip()
+        if action == "doctor_login":
+            login_id = (request.form.get("doctor_id") or "").strip().upper()
+            password = request.form.get("password") or ""
+            with get_db_connection() as conn:
+                doctor_row = conn.execute(
+                    "SELECT doctor_id, password_hash FROM doctors WHERE doctor_id = ?",
+                    (login_id,),
+                ).fetchone()
+            if doctor_row is None or not check_password_hash(doctor_row["password_hash"], password):
+                flash("Invalid doctor ID or password.", "error")
+            else:
+                session.clear()
+                session["doctor_id"] = doctor_row["doctor_id"]
+                flash("Doctor portal unlocked.", "success")
+            return redirect(url_for("doctor_portal"))
+
+        if action == "doctor_register":
+            doctor_name = (request.form.get("doctor_name") or "").strip()
+            hospital_name = (request.form.get("hospital_name") or "").strip()
+            password = request.form.get("password") or ""
+            if not doctor_name or not hospital_name or not password:
+                flash("Name, hospital, and password are required for registration.", "error")
+                return redirect(url_for("doctor_portal"))
+            with get_db_connection() as conn:
+                doctor_ids = conn.execute(
+                    "SELECT doctor_id FROM doctors WHERE doctor_id LIKE 'DOC-%'"
+                ).fetchall()
+                numeric_ids = []
+                for item in doctor_ids:
+                    suffix = item["doctor_id"][4:]
+                    if suffix.isdigit():
+                        numeric_ids.append(int(suffix))
+                new_doctor_id = f"DOC-{max(numeric_ids, default=100) + 1}"
+                conn.execute(
+                    """
+                    INSERT INTO doctors (doctor_id, doctor_name, hospital_name, password_hash)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (new_doctor_id, doctor_name, hospital_name, _hash_secret(password)),
+                )
+                conn.commit()
+            session.clear()
+            session["doctor_id"] = new_doctor_id
+            flash(f"Registration complete. Your Doctor ID is {new_doctor_id}.", "success")
+            return redirect(url_for("doctor_portal"))
+
+        if action == "doctor_logout":
+            session.pop("doctor_id", None)
+            flash("Doctor portal locked.", "success")
+            return redirect(url_for("doctor_portal"))
+
+        if doctor is None:
+            flash("Log in as a doctor before searching patient records.", "error")
+            return redirect(url_for("doctor_portal"))
+
         searched_id = (request.form.get("health_id") or "").strip().upper()
         biometric_verified = (request.form.get("biometric_verified") or "").strip() == "1"
-        verified_method = (request.form.get("verification_method") or "Biometric Thumbprint").strip()
+        verified_method = (
+            (request.form.get("verification_method") or "Biometric Thumbprint").strip()
+            if biometric_verified
+            else "Patient PIN"
+        )
+        patient_pin = (request.form.get("patient_pin") or "").strip()
 
         if not searched_id:
             error_message = "Please enter a valid Patient Health ID (e.g., MEDI-4829)."
-        elif not biometric_verified:
-            error_message = "Biometric Thumbprint verification is required to unlock clinical records."
         else:
             with get_db_connection() as conn:
                 row = conn.execute(
@@ -439,11 +611,18 @@ def doctor_portal():
                 ).fetchone()
                 if row is None:
                     error_message = f"No patient record found for Health ID '{searched_id}'."
+                elif not biometric_verified and not check_password_hash(row["pin_code"], patient_pin):
+                    error_message = "Patient PIN or Biometric Thumbprint verification is required."
                 else:
                     accessed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                     conn.execute(
                         "INSERT INTO audit_logs (health_id, accessor_role, accessed_at) VALUES (?, ?, ?)",
-                        (searched_id, "Doctor Portal (Biometric Verified)", accessed_at),
+                        (
+                            searched_id,
+                            f"{doctor['doctor_name']} ({doctor['hospital_name']}) - "
+                            f"{'Biometric Verified' if biometric_verified else 'Patient PIN Verified'}",
+                            accessed_at,
+                        ),
                     )
                     conn.commit()
                     patient = _hydrate_patient(row)
@@ -461,6 +640,7 @@ def doctor_portal():
         verified_method=verified_method,
         searched_id=searched_id,
         local_ip=local_ip,
+        doctor=doctor,
     )
 
 
@@ -538,7 +718,7 @@ def emergency_view(health_id: str):
     if request.method == "POST":
         entered_pin = (request.form.get("pin_code") or "").strip()
         stored_pin = (profile.get("pin_code") or "").strip()
-        if not stored_pin or entered_pin == stored_pin:
+        if stored_pin and check_password_hash(stored_pin, entered_pin):
             unlocked = True
             with get_db_connection() as conn:
                 conn.execute(
@@ -564,39 +744,40 @@ def emergency_view(health_id: str):
 
 @app.route("/admin-view")
 def admin_view():
-    if request.args.get("key") != "sastra123":
-        return "Unauthorized! Add ?key=sastra123 in URL", 403
+    admin_key = os.getenv("ADMIN_KEY", "sastra123")
+    if request.args.get("key") != admin_key:
+        return "Unauthorized", 403
     with get_db_connection() as conn:
         patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
         reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
         logs = [dict(r) for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC").fetchall()]
 
-    html = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
-    html += f"<h1>🛡️ Admin Backend Monitor (Total Patients: {len(patients)})</h1>"
+    output = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
+    output += f"<h1>Admin Backend Monitor (Total Patients: {len(patients)})</h1>"
     
-    html += "<h2>1. Registered Patients & QR Codes</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    output += "<h2>1. Registered Patients &amp; QR Codes</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for p in patients:
-        html += f"""
+        output += f"""
         <div style='background:#1e293b;padding:16px;border-radius:12px;width:280px;'>
-            <h3>{p['full_name']} ({p['health_id']})</h3>
-            <p>Blood: <b>{p['blood_group']}</b> | PIN: <b>{p['pin_code']}</b></p>
-            <p style='font-size:12px;color:#fbbf24;'>Allergies: {p['allergies']}</p>
-            <img src='/static/qrcodes/{p['health_id']}.png' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
+            <h3>{html.escape(str(p['full_name']))} ({html.escape(str(p['health_id']))})</h3>
+            <p>Blood: <b>{html.escape(str(p['blood_group']))}</b> | PIN: <b>******** (hashed)</b></p>
+            <p style='font-size:12px;color:#fbbf24;'>Allergies: {html.escape(str(p['allergies'] or ''))}</p>
+            <img src='/static/qrcodes/{html.escape(str(p['health_id']))}.png' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
         </div>"""
-    html += "</div>"
+    output += "</div>"
 
-    html += "<h2>2. Uploaded Medical Report Images (PNG/JPG)</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    output += "<h2>2. Uploaded Medical Report Images (PNG/JPG)</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for r in reports:
-        html += f"""
+        output += f"""
         <div style='background:#1e293b;padding:16px;border-radius:12px;width:300px;'>
-            <h4>{r['report_title']} (Patient: {r['health_id']})</h4>
-            <a href='/static/{r['image_path']}' target='_blank'>
-                <img src='/static/{r['image_path']}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
+            <h4>{html.escape(str(r['report_title']))} (Patient: {html.escape(str(r['health_id']))})</h4>
+            <a href='/static/{html.escape(str(r['image_path']))}' target='_blank'>
+                <img src='/static/{html.escape(str(r['image_path']))}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
             </a>
-            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{r['ai_summary']}</p>
+            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{html.escape(str(r['ai_summary'] or ''))}</p>
         </div>"""
-    html += "</div></body></html>"
-    return html
+    output += "</div></body></html>"
+    return output
 
 
 
