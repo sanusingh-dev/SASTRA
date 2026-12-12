@@ -1111,52 +1111,55 @@ def emergency_view(health_id: str):
 
 @app.route("/admin-view")
 def admin_view():
-    admin_key = os.getenv("ADMIN_KEY", "sastra123")
-    if request.args.get("key") != admin_key:
-        return "Unauthorized", 403
+    if request.args.get("key") != os.getenv("ADMIN_KEY", "sastra123"):
+        return "Unauthorized! Add ?key=sastra123 in URL", 403
     with get_db_connection() as conn:
+        doctors = [dict(r) for r in conn.execute("SELECT doctor_id, doctor_name, hospital_name FROM doctors").fetchall()]
         patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
-        reports = _prepare_report_rows(
-            conn.execute("SELECT * FROM medical_reports").fetchall()
-        )
-        logs = [dict(r) for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC").fetchall()]
+        reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
 
-    base_url = request.host_url.rstrip("/")
-    for patient in patients:
-        health_id = str(patient["health_id"])
-        ensure_qr_image(health_id, f"{base_url}/emergency/{health_id}")
+    html = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
+    html += "<h1>🛡️ SASTRA Health — Database Monitor (Isolated Tables)</h1>"
 
-    output = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
-    output += f"<h1>Admin Backend Monitor (Total Patients: {len(patients)})</h1>"
-    
-    output += "<h2>1. Registered Patients &amp; QR Codes</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    # 1. Separate Doctors Section
+    html += f"<h2 style='color:#38bdf8;margin-top:28px;'>🩺 1. Registered Doctors Table ({len(doctors)})</h2>"
+    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    for d in doctors:
+        html += f"""
+        <div style='background:#1e293b;border:1px solid #0284c7;padding:16px;border-radius:12px;width:280px;'>
+            <span style='background:#0369a1;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:bold;'>{d['doctor_id']}</span>
+            <h3 style='margin:10px 0 4px;'>Dr. {d['doctor_name']}</h3>
+            <p style='color:#94a3b8;font-size:14px;margin:0;'>🏥 Hospital: <b>{d['hospital_name']}</b></p>
+        </div>"""
+    html += "</div>"
+
+    # 2. Separate Patients Section
+    html += f"<h2 style='color:#34d399;margin-top:32px;'>👤 2. Registered Patients Table ({len(patients)})</h2>"
+    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for p in patients:
-        qr_src = html.escape(
-            url_for("static", filename=f"qrcodes/{p['health_id']}.png"),
-            quote=True,
-        )
-        output += f"""
-        <div style='background:#1e293b;padding:16px;border-radius:12px;width:280px;'>
-            <h3>{html.escape(str(p['full_name']))} ({html.escape(str(p['health_id']))})</h3>
-            <p>Blood: <b>{html.escape(str(p['blood_group']))}</b> | PIN: <b>******** (hashed)</b></p>
-            <p style='font-size:12px;color:#fbbf24;'>Allergies: {html.escape(str(p['allergies'] or ''))}</p>
-            <img src='{qr_src}' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
+        html += f"""
+        <div style='background:#1e293b;border:1px solid #059669;padding:16px;border-radius:12px;width:280px;'>
+            <span style='background:#047857;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:bold;'>{p['health_id']}</span>
+            <h3 style='margin:10px 0 4px;'>{p['full_name']}</h3>
+            <p style='margin:4px 0;'>Blood Group: <b style='color:#f87171;'>{p['blood_group']}</b></p>
+            <p style='font-size:12px;color:#fbbf24;'>Allergies: {p['allergies']}</p>
+            <img src='/static/qrcodes/{p['health_id']}.png' style='width:110px;background:#fff;padding:4px;border-radius:8px;margin-top:8px;'/>
         </div>"""
-    output += "</div>"
+    html += "</div>"
 
-    output += "<h2>2. Uploaded Medical Report Images (PNG/JPG)</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
+    # 3. Separate Uploaded Medical Reports Section
+    html += f"<h2 style='color:#fbbf24;margin-top:32px;'>📄 3. Uploaded Medical Reports Table ({len(reports)})</h2>"
+    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for r in reports:
-        image_src = html.escape(str(r["image_src"]), quote=True)
-        output += f"""
+        img_src = r['image_path'] if str(r['image_path']).startswith("data:") else f"/static/{r['image_path']}"
+        html += f"""
         <div style='background:#1e293b;padding:16px;border-radius:12px;width:300px;'>
-            <h4>{html.escape(str(r['report_title']))} (Patient: {html.escape(str(r['health_id']))})</h4>
-            <a href='{image_src}' target='_blank' rel='noopener noreferrer'>
-                <img src='{image_src}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
-            </a>
-            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{html.escape(str(r['ai_summary'] or ''))}</p>
+            <h4>{r['report_title']} (Patient: {r['health_id']})</h4>
+            <img src='{img_src}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
+            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{r['ai_summary']}</p>
         </div>"""
-    output += "</div></body></html>"
-    return output
+    html += "</div></body></html>"
+    return html
 
 
 
