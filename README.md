@@ -5,7 +5,8 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-Web%20App-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![Gemini](https://img.shields.io/badge/Google-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
-[![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/wal.html)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Cloud%20Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20Local%20Fallback-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/wal.html)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-CDN-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Werkzeug Security](https://img.shields.io/badge/Werkzeug-PBKDF2%20Security-2F855A)](https://werkzeug.palletsprojects.com/)
 [![Live on Render](https://img.shields.io/badge/Live%20on%20Render-sastra--xrbc.onrender.com-46E3B7?logo=render&logoColor=white)](https://sastra-xrbc.onrender.com)
@@ -77,25 +78,25 @@ graph TD
     API[Medical Extraction API]
     Gemini[Google Gemini 2.5 Flash]
     Speech[Browser Web Speech API hi-IN]
-    SQLite[(SQLite emergency.db WAL)]
-    Files[(Local report, upload, and QR files)]
+    Database[(PostgreSQL DATABASE_URL or local SQLite WAL)]
+    Files[(Generated QR files and temporary extraction images)]
 
     Browser --> Home
     Home --> Patient
     Home --> Doctor
-    Patient -->|Register, login, rotate PIN, manage reports| SQLite
-    Patient -->|Upload report images| Files
+    Patient -->|Register, login, rotate PIN, manage reports| Database
+    Patient -->|Base64 report image data URIs| Database
+    Patient -->|Regenerate missing QR images| Files
     Patient -->|Prescription image or notes| API
     API --> Gemini
     Gemini -->|Structured fields and triage brief| API
     API --> Patient
     Patient -->|Create emergency QR URL| Emergency
-    Emergency -->|Read Tier 1 profile| SQLite
-    Emergency -->|QR scan and PIN-unlock audit rows| SQLite
+    Emergency -->|Read Tier 1 profile| Database
+    Emergency -->|QR scan and PIN-unlock audit rows| Database
     Emergency --> Speech
-    Doctor -->|Doctor session + patient PIN or demo biometric flow| SQLite
-    Doctor -->|Successful access audit row| SQLite
-    Doctor -->|Report gallery| Files
+    Doctor -->|Doctor session + patient PIN or demo biometric flow| Database
+    Doctor -->|Successful access audit row and report gallery| Database
 ```
 
 ### ASCII data flow and database schema
@@ -118,8 +119,9 @@ graph TD
             +----------------------+----------------+
                                    |
                        +-----------v-----------+
-                       | SQLite: emergency.db |
-                       | WAL journaling        |
+                       | DATABASE_URL set?     |
+                       | PostgreSQL : SQLite   |
+                       |             WAL       |
                        +-----------------------+
 
   patients
@@ -130,8 +132,8 @@ graph TD
   └─ critical_alerts, hindi_summary, sos_sms
 
   medical_reports
-  ├─ id INTEGER PRIMARY KEY AUTOINCREMENT
-  ├─ health_id, report_title, image_path
+  ├─ id SERIAL (PostgreSQL) / INTEGER AUTOINCREMENT (SQLite)
+  ├─ health_id, report_title, image_path (Base64 data URI)
   └─ ai_summary, uploaded_at
 
   doctors
@@ -140,7 +142,7 @@ graph TD
   └─ password_hash
 
   audit_logs
-  ├─ id INTEGER PRIMARY KEY AUTOINCREMENT
+  ├─ id SERIAL (PostgreSQL) / INTEGER AUTOINCREMENT (SQLite)
   ├─ health_id, accessor_role
   └─ accessed_at
 ```
@@ -168,9 +170,10 @@ The current schema uses application-level `health_id` relationships; it does not
 | Threat / data path | Current protection | Important boundary |
 |---|---|---|
 | Public QR disclosure | Tier 1 responder page; Tier 2 fields remain PIN-gated in the interface | The QR URL is public and the four-digit Health ID is not a secret. Do not store sensitive Tier 2 data in public fields. |
-| Patient PIN or doctor password at rest | Werkzeug PBKDF2-HMAC-SHA256 for new/changed credentials; legacy hashes are supported | The SQLite database itself is not encrypted at rest. |
+| Patient PIN or doctor password at rest | Werkzeug PBKDF2-HMAC-SHA256 for new/changed credentials; legacy hashes are supported | The database itself is not encrypted at rest. |
+| Database or report loss on redeploy | PostgreSQL is selected when `DATABASE_URL` is set; local development falls back to SQLite. New report images are Base64 data URIs in `medical_reports`. | Use a managed PostgreSQL database with backups. Existing SQLite databases are not automatically copied into PostgreSQL. |
 | PIN reuse after rotation | Patient can replace their PIN; the previous PIN hash is overwritten | Rotation does not invalidate already-active sessions. |
-| Cross-patient report deletion | The route selects and deletes only where both report ID and session Health ID match | Uploaded files are served from Flask’s static tree; a known static URL is not protected by an authenticated media route. |
+| Cross-patient report deletion | The route selects and deletes only where both report ID and session Health ID match | New report images are stored in the database; legacy static report paths remain supported. |
 | Doctor record access | Doctor ID must be present in the Flask session; patient PIN is checked server-side | The animated biometric path is simulated and client-asserted, not production WebAuthn. |
 | Audit manipulation | Access events are written to `audit_logs` by the application | Logs are not tamper-evident or immutable against direct database access. |
 | Admin access | `ADMIN_KEY` environment variable, with a development fallback | The key is passed as a query parameter; URLs can appear in logs/history. Use a long secret and restrict access at the hosting layer. |
@@ -178,7 +181,7 @@ The current schema uses application-level `health_id` relationships; it does not
 | AI output and data sharing | Gemini calls are optional; local fallback behavior allows limited offline use | Submitted clinical data is sent to Google’s API when configured. Obtain appropriate consent and review applicable data-handling terms. |
 | Availability and abuse | 24 MiB request upload limit; extension allow-list for images | No comprehensive rate limiting, account lockout, CSRF framework, encrypted media storage, or immutable audit service is configured here. |
 
-**Deployment status:** the hosted Render URL is a hackathon/demo deployment, not a production medical-record service. SQLite WAL improves concurrent local database access; it does not encrypt data or make a Render instance’s filesystem persistent. The app writes `emergency.db` and uploaded report/QR files to local project paths. Configure durable database and private media storage, backups, rate limits, CSRF protection, secure cookie settings, real WebAuthn verification, and applicable healthcare compliance controls before handling real patient data.
+**Deployment status:** the hosted Render URL is a hackathon/demo deployment, not a production medical-record service. Configure a managed PostgreSQL database through `DATABASE_URL` for durable records; if it is unset, the app uses local `emergency.db` with WAL. New report images are stored in PostgreSQL/SQLite as Base64 data URIs, while generated QR PNGs are recreated on demand after filesystem loss. Configure backups, rate limits, CSRF protection, secure cookie settings, real WebAuthn verification, and applicable healthcare compliance controls before handling real patient data.
 
 ---
 
@@ -190,7 +193,8 @@ The current schema uses application-level `health_id` relationships; it does not
 | **Flask** | Web framework | Small route surface for the patient, doctor, responder, admin, and extraction flows. |
 | **Gunicorn** | WSGI server | Production-style process runner for Render; avoids Flask’s built-in development server. |
 | **Google GenAI SDK / Gemini 2.5 Flash** | Vision and structured generation | Handles image-plus-text extraction and the emergency triage brief; fallback data supports missing keys and model failures. |
-| **SQLite with WAL** | Local relational storage | Zero-service database with write-ahead logging for improved read/write concurrency in the demo. |
+| **PostgreSQL + psycopg2-binary** | Cloud relational storage | Uses `DATABASE_URL`, dictionary-style rows, and parameter translation for managed Render PostgreSQL. |
+| **SQLite with WAL** | Local relational storage | Automatic zero-service fallback when `DATABASE_URL` is empty. |
 | **Werkzeug Security** | Credential hashing | PBKDF2-HMAC-SHA256 hashes are produced for newly set PINs and passwords; verification uses `check_password_hash`. |
 | **Tailwind CSS CDN** | Responsive UI styling | Utility-based layouts without a frontend build step; requires a network connection to load the CDN. |
 | **QRCode + Pillow** | QR and image handling | Generates emergency QR PNGs and opens uploaded images for AI extraction. |
@@ -223,11 +227,12 @@ $adminSecret = python -c "import secrets; print(secrets.token_hex(32))"
 GEMINI_API_KEY=
 FLASK_SECRET_KEY=$flaskSecret
 ADMIN_KEY=$adminSecret
+DATABASE_URL=
 "@ | Set-Content -Encoding ascii .env
 notepad .env
 ```
 
-Paste a valid Google AI Studio API key after `GEMINI_API_KEY=` and save the file. The API key is optional for local startup; AI features use fallback content when the key is missing or the model call fails. Keep `.env` private and never commit it.
+Paste a valid Google AI Studio API key after `GEMINI_API_KEY=` and save the file. Leave `DATABASE_URL` empty for the local SQLite database, or set it to a PostgreSQL connection URL. The API key is optional for local startup; AI features use fallback content when the key is missing or the model call fails. Keep `.env` private and never commit it.
 
 Start the development server:
 
@@ -240,29 +245,31 @@ Open `http://127.0.0.1:5000`. To test the QR with a phone, keep the phone and co
 ### Render deployment
 
 1. Push the repository to a Git provider and create a **Web Service** in Render using that repository.
-2. Select Python and set the build command to:
+2. Create a managed **PostgreSQL** database in Render and copy its internal connection URL. Configure it as `DATABASE_URL` on the web service.
+3. Select Python and set the build command to:
 
    ```text
    pip install -r requirements.txt
    ```
 
-3. Set the start command to:
+4. Set the start command to:
 
    ```text
    gunicorn app:app
    ```
 
-4. Add these environment variables in the Render dashboard:
+5. Add these environment variables in the Render dashboard:
 
    | Variable | Value |
    |---|---|
    | `GEMINI_API_KEY` | A valid key from Google AI Studio |
    | `FLASK_SECRET_KEY` | A unique random secret generated locally with `python -c "import secrets; print(secrets.token_hex(32))"` |
    | `ADMIN_KEY` | A separate long random secret |
+   | `DATABASE_URL` | Internal connection URL for the managed Render PostgreSQL database |
 
-5. Deploy and open the service URL. The public demo is [sastra-xrbc.onrender.com](https://sastra-xrbc.onrender.com).
+6. Deploy and open the service URL. The public demo is [sastra-xrbc.onrender.com](https://sastra-xrbc.onrender.com).
 
-Render’s filesystem may be ephemeral. The current app stores the SQLite database and user-generated files on local paths, so redeploys or instance replacement can lose them. Use a durable database and persistent/private object storage (or explicitly adapt and mount persistent storage paths) before treating a hosted instance as a patient-data system. Do not expose the demo credentials on a real clinical deployment.
+The application selects PostgreSQL when `DATABASE_URL` is present and retains SQLite as its automatic local fallback. Patient records, audit rows, doctor accounts, and uploaded report image data URIs therefore survive Render filesystem replacement when PostgreSQL is configured. QR PNGs are regenerated when `/patient` or `/admin-view` finds them missing. Existing local SQLite data is not automatically imported into a newly configured PostgreSQL database; migrate it deliberately before switching an existing deployment. Do not expose the demo credentials on a real clinical deployment.
 
 ---
 
@@ -318,10 +325,10 @@ templates/
 static/
   theme.css             Shared persisted dark/light theme styling
   theme.js              Theme and password/PIN visibility controls
-  qrcodes/              Generated emergency QR images
-  reports/              Uploaded medical report images
-  uploads/              Temporary prescription extraction uploads
-emergency.db            SQLite database created at application startup
+  qrcodes/              Regenerable emergency QR images
+  reports/              Legacy report files retained for compatibility
+  uploads/              Prescription extraction uploads
+emergency.db            Local SQLite fallback, created at application startup
 ```
 
 ## License and Clinical Disclaimer

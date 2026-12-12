@@ -255,13 +255,13 @@
                     <button
                       type="button"
                       class="doc-zoom-btn block w-full h-52 bg-black overflow-hidden relative group"
-                      data-img="{{ url_for('static', filename=rep.image_path) }}"
+                      data-img="{{ rep.image_src }}"
                       data-title="{{ rep.report_title }}"
                       data-date="{{ rep.uploaded_at }}"
                       data-summary="{{ rep.ai_summary }}"
                     >
                       <img
-                        src="{{ url_for('static', filename=rep.image_path) }}"
+                        src="{{ rep.image_src }}"
                         alt="{{ rep.report_title }}"
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />

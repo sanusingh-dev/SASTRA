@@ -1,13 +1,15 @@
+import base64
 import html
 import json
 import os
 import random
 import socket
 import sqlite3
+import tempfile
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 
@@ -32,6 +34,7 @@ from ai_engine import extract_medical_data, generate_responder_brief
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = BASE_DIR / "emergency.db"
 UPLOAD_DIR = BASE_DIR / "static" / "uploads"
 REPORT_DIR = BASE_DIR / "static" / "reports"
@@ -48,11 +51,60 @@ REPORT_DIR.mkdir(parents=True, exist_ok=True)
 QR_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def get_db_connection() -> sqlite3.Connection:
-    """Open a SQLite connection with dict-like row access."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+class DatabaseConnection:
+    """Keep the application's SQLite-style execute API on both database backends."""
+
+    def __init__(self, connection: Any, postgres: bool = False):
+        self._connection = connection
+        self._postgres = postgres
+
+    def execute(self, query: str, parameters: Tuple[Any, ...] = ()) -> Any:
+        if self._postgres:
+            cursor = self._connection.cursor()
+            cursor.execute(query.replace("?", "%s"), parameters)
+            return cursor
+        return self._connection.execute(query, parameters)
+
+    def commit(self) -> None:
+        self._connection.commit()
+
+    def rollback(self) -> None:
+        self._connection.rollback()
+
+    def __enter__(self) -> "DatabaseConnection":
+        return self
+
+    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
+        try:
+            if exc_type is None:
+                self.commit()
+            else:
+                self.rollback()
+        finally:
+            self._connection.close()
+        return False
+
+
+def get_db_connection() -> DatabaseConnection:
+    """Connect to PostgreSQL when configured, otherwise use local SQLite."""
+    if DATABASE_URL:
+        try:
+            import psycopg2
+            from psycopg2.extras import RealDictCursor
+        except ImportError as exc:
+            raise RuntimeError(
+                "DATABASE_URL is set, but psycopg2 is unavailable. "
+                "Install dependencies from requirements.txt."
+            ) from exc
+        connection = psycopg2.connect(
+            DATABASE_URL,
+            cursor_factory=RealDictCursor,
+        )
+        return DatabaseConnection(connection, postgres=True)
+
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    return DatabaseConnection(connection)
 
 
 def _hash_secret(secret: str) -> str:
@@ -60,9 +112,15 @@ def _hash_secret(secret: str) -> str:
 
 
 def init_db() -> None:
-    """Initialize application tables and upgrade legacy plaintext patient PINs."""
+    """Initialize tables, seed the demo doctor, and upgrade legacy patient PINs."""
     with get_db_connection() as conn:
-        conn.execute("PRAGMA journal_mode=WAL")
+        if not DATABASE_URL:
+            conn.execute("PRAGMA journal_mode=WAL")
+        auto_id_type = (
+            "SERIAL PRIMARY KEY"
+            if DATABASE_URL
+            else "INTEGER PRIMARY KEY AUTOINCREMENT"
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS patients (
@@ -82,9 +140,9 @@ def init_db() -> None:
             """
         )
         conn.execute(
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS medical_reports (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {auto_id_type},
                 health_id TEXT NOT NULL,
                 report_title TEXT NOT NULL,
                 image_path TEXT NOT NULL,
@@ -94,9 +152,9 @@ def init_db() -> None:
             """
         )
         conn.execute(
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {auto_id_type},
                 health_id TEXT NOT NULL,
                 accessor_role TEXT NOT NULL,
                 accessed_at TEXT NOT NULL
@@ -115,9 +173,10 @@ def init_db() -> None:
         )
         conn.execute(
             """
-            INSERT OR IGNORE INTO doctors
+            INSERT INTO doctors
                 (doctor_id, doctor_name, hospital_name, password_hash)
             VALUES (?, ?, ?, ?)
+            ON CONFLICT (doctor_id) DO NOTHING
             """,
             ("DOC-101", "Dr. Sharma", "City Hospital", _hash_secret("doc123")),
         )
@@ -138,6 +197,22 @@ def init_db() -> None:
                     "UPDATE patients SET pin_code = ? WHERE health_id = ?",
                     (_hash_secret(stored_pin), patient_row["health_id"]),
                 )
+        legacy_reports = conn.execute(
+            "SELECT id, image_path FROM medical_reports "
+            "WHERE image_path NOT LIKE 'data:image/%'"
+        ).fetchall()
+        for report in legacy_reports:
+            stored_path = str(report["image_path"] or "")
+            image_path = (BASE_DIR / "static" / stored_path).resolve()
+            if image_path.parent != REPORT_DIR.resolve() or not image_path.is_file():
+                continue
+            extension = image_path.suffix.lower()
+            if extension not in ALLOWED_EXTENSIONS:
+                continue
+            conn.execute(
+                "UPDATE medical_reports SET image_path = ? WHERE id = ?",
+                (_report_data_uri(image_path.read_bytes(), extension), report["id"]),
+            )
         conn.commit()
 
 
@@ -153,7 +228,7 @@ def get_local_ip() -> str:
         sock.close()
 
 
-def generate_unique_health_id(conn: sqlite3.Connection) -> str:
+def generate_unique_health_id(conn: DatabaseConnection) -> str:
     """Generate a unique MEDI-XXXX Health ID not already present in patients."""
     while True:
         candidate = f"MEDI-{random.randint(1000, 9999)}"
@@ -180,6 +255,44 @@ def generate_qr_image(health_id: str, target_url: str) -> Path:
     return output_path
 
 
+def ensure_qr_image(health_id: str, target_url: str) -> Path:
+    """Recreate a QR PNG when ephemeral storage no longer contains it."""
+    output_path = QR_DIR / f"{health_id}.png"
+    if not output_path.is_file():
+        return generate_qr_image(health_id, target_url)
+    return output_path
+
+
+def _report_data_uri(image_bytes: bytes, extension: str) -> str:
+    mime_types = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
+        ".gif": "image/gif",
+    }
+    mime_type = mime_types.get(extension)
+    if not mime_type:
+        raise ValueError(f"Unsupported report image extension: {extension}")
+    encoded_image = base64.b64encode(image_bytes).decode("ascii")
+    return f"data:{mime_type};base64,{encoded_image}"
+
+
+def _report_image_src(image_path: str) -> str:
+    """Serve database-backed data URIs and legacy static report paths."""
+    if image_path.startswith("data:image/") and ";base64," in image_path:
+        return image_path
+    return url_for("static", filename=image_path)
+
+
+def _prepare_report_rows(rows: List[Any]) -> List[Dict[str, Any]]:
+    reports = [dict(row) for row in rows]
+    for report in reports:
+        report["image_src"] = _report_image_src(str(report.get("image_path") or ""))
+    return reports
+
+
 def _parse_alerts(raw_alerts: Optional[str]) -> List[str]:
     """Decode stored JSON critical_alerts string safely into a list of strings."""
     if not raw_alerts:
@@ -193,8 +306,8 @@ def _parse_alerts(raw_alerts: Optional[str]) -> List[str]:
     return [raw_alerts] if raw_alerts.strip() else []
 
 
-def _hydrate_patient(row: sqlite3.Row) -> Dict[str, Any]:
-    """Convert a SQLite patient row into a template-ready dictionary."""
+def _hydrate_patient(row: Any) -> Dict[str, Any]:
+    """Convert a database patient row into a template-ready dictionary."""
     data = dict(row)
     data["alerts_list"] = _parse_alerts(data.get("critical_alerts"))
     return data
@@ -367,22 +480,30 @@ def patient_portal():
                         flash(f"Skipped '{file_obj.filename}': unsupported image format.", "warning")
                         continue
 
-                    stored_filename = f"{active_id}_{uuid.uuid4().hex[:10]}_{safe_name}"
-                    dest_path = REPORT_DIR / stored_filename
-                    file_obj.save(dest_path)
+                    image_bytes = file_obj.read()
+                    if not image_bytes:
+                        flash(f"Skipped '{file_obj.filename}': the image file is empty.", "warning")
+                        continue
+                    image_data_uri = _report_data_uri(image_bytes, ext)
 
                     title_for_row = (
                         report_title if len(valid_files) == 1 else f"{report_title} ({idx})"
                     )
                     try:
-                        extracted = extract_medical_data(
-                            image_path=str(dest_path),
-                            raw_text=f"Summarize clinical findings from this medical report titled '{title_for_row}'.",
-                        )
+                        with tempfile.TemporaryDirectory() as temp_dir:
+                            temp_image_path = Path(temp_dir) / f"report{ext}"
+                            temp_image_path.write_bytes(image_bytes)
+                            extracted = extract_medical_data(
+                                image_path=str(temp_image_path),
+                                raw_text=(
+                                    "Summarize clinical findings from this medical report "
+                                    f"titled '{title_for_row}'."
+                                ),
+                            )
                         ai_summary = _build_report_summary(extracted, title_for_row)
                     except Exception as exc:
                         ai_summary = (
-                            f"Image saved for '{title_for_row}'. "
+                            f"Image stored for '{title_for_row}'. "
                             f"(AI summary unavailable: {exc})"
                         )
 
@@ -395,7 +516,7 @@ def patient_portal():
                         (
                             active_id,
                             title_for_row,
-                            f"reports/{stored_filename}",
+                            image_data_uri,
                             ai_summary,
                             now_str,
                         ),
@@ -428,6 +549,10 @@ def patient_portal():
                 session.pop("patient_health_id", None)
             else:
                 patient = _hydrate_patient(row)
+                ensure_qr_image(
+                    active_health_id,
+                    f"{request.host_url.rstrip('/')}/emergency/{active_health_id}",
+                )
                 report_rows = conn.execute(
                     "SELECT * FROM medical_reports WHERE health_id = ? ORDER BY id DESC",
                     (active_health_id,),
@@ -436,7 +561,7 @@ def patient_portal():
                     "SELECT * FROM audit_logs WHERE health_id = ? ORDER BY id DESC LIMIT 50",
                     (active_health_id,),
                 ).fetchall()
-                reports = [dict(r) for r in report_rows]
+                reports = _prepare_report_rows(report_rows)
                 audit_logs = [dict(l) for l in log_rows]
 
     return render_template(
@@ -498,11 +623,13 @@ def delete_patient_report(report_id: int):
         if report is None:
             abort(404)
 
-        image_path = (BASE_DIR / "static" / report["image_path"]).resolve()
-        if image_path.parent != REPORT_DIR.resolve():
-            abort(400, description="Invalid report image path.")
-        if image_path.is_file():
-            image_path.unlink()
+        stored_image_path = str(report["image_path"] or "")
+        if not (stored_image_path.startswith("data:image/") and ";base64," in stored_image_path):
+            image_path = (BASE_DIR / "static" / stored_image_path).resolve()
+            if image_path.parent != REPORT_DIR.resolve():
+                abort(400, description="Invalid report image path.")
+            if image_path.is_file():
+                image_path.unlink()
         conn.execute(
             "DELETE FROM medical_reports WHERE id = ? AND health_id = ?",
             (report_id, active_id),
@@ -630,7 +757,7 @@ def doctor_portal():
                         "SELECT * FROM medical_reports WHERE health_id = ? ORDER BY id DESC",
                         (searched_id,),
                     ).fetchall()
-                    reports = [dict(r) for r in report_rows]
+                    reports = _prepare_report_rows(report_rows)
 
     return render_template(
         "doctor.html",
@@ -749,30 +876,42 @@ def admin_view():
         return "Unauthorized", 403
     with get_db_connection() as conn:
         patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
-        reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
+        reports = _prepare_report_rows(
+            conn.execute("SELECT * FROM medical_reports").fetchall()
+        )
         logs = [dict(r) for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC").fetchall()]
+
+    base_url = request.host_url.rstrip("/")
+    for patient in patients:
+        health_id = str(patient["health_id"])
+        ensure_qr_image(health_id, f"{base_url}/emergency/{health_id}")
 
     output = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
     output += f"<h1>Admin Backend Monitor (Total Patients: {len(patients)})</h1>"
     
     output += "<h2>1. Registered Patients &amp; QR Codes</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for p in patients:
+        qr_src = html.escape(
+            url_for("static", filename=f"qrcodes/{p['health_id']}.png"),
+            quote=True,
+        )
         output += f"""
         <div style='background:#1e293b;padding:16px;border-radius:12px;width:280px;'>
             <h3>{html.escape(str(p['full_name']))} ({html.escape(str(p['health_id']))})</h3>
             <p>Blood: <b>{html.escape(str(p['blood_group']))}</b> | PIN: <b>******** (hashed)</b></p>
             <p style='font-size:12px;color:#fbbf24;'>Allergies: {html.escape(str(p['allergies'] or ''))}</p>
-            <img src='/static/qrcodes/{html.escape(str(p['health_id']))}.png' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
+            <img src='{qr_src}' style='width:120px;background:#fff;padding:4px;border-radius:8px;'/>
         </div>"""
     output += "</div>"
 
     output += "<h2>2. Uploaded Medical Report Images (PNG/JPG)</h2><div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for r in reports:
+        image_src = html.escape(str(r["image_src"]), quote=True)
         output += f"""
         <div style='background:#1e293b;padding:16px;border-radius:12px;width:300px;'>
             <h4>{html.escape(str(r['report_title']))} (Patient: {html.escape(str(r['health_id']))})</h4>
-            <a href='/static/{html.escape(str(r['image_path']))}' target='_blank'>
-                <img src='/static/{html.escape(str(r['image_path']))}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
+            <a href='{image_src}' target='_blank' rel='noopener noreferrer'>
+                <img src='{image_src}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
             </a>
             <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{html.escape(str(r['ai_summary'] or ''))}</p>
         </div>"""
