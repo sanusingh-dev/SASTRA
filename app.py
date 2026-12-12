@@ -6,6 +6,7 @@ import random
 import socket
 import sqlite3
 import tempfile
+import traceback
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,20 @@ app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "mediai-dual-portal-vault-secret-2026")
 app.config["MAX_CONTENT_LENGTH"] = 24 * 1024 * 1024  # 24 MB total upload limit
 
+
+@app.errorhandler(500)
+def log_internal_server_error(error: Any):
+    """Log the original traceback while keeping the response generic."""
+    original_exception = getattr(error, "original_exception", None)
+    exception = original_exception or error
+    traceback.print_exception(
+        type(exception),
+        exception,
+        exception.__traceback__,
+    )
+    return "Internal Server Error", 500
+
+
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_DIR.mkdir(parents=True, exist_ok=True)
 QR_DIR.mkdir(parents=True, exist_ok=True)
@@ -59,11 +74,22 @@ class DatabaseConnection:
         self._postgres = postgres
 
     def execute(self, query: str, parameters: Tuple[Any, ...] = ()) -> Any:
+        placeholder_count = query.count("?")
+        if placeholder_count != len(parameters):
+            raise ValueError(
+                f"SQL expects {placeholder_count} parameters, received {len(parameters)}."
+            )
         if self._postgres:
             cursor = self._connection.cursor()
-            cursor.execute(query.replace("?", "%s"), parameters)
+            postgres_query = query.replace("?", "%s")
+            if parameters:
+                cursor.execute(postgres_query, parameters)
+            else:
+                cursor.execute(postgres_query)
             return cursor
-        return self._connection.execute(query, parameters)
+        if parameters:
+            return self._connection.execute(query, parameters)
+        return self._connection.execute(query)
 
     def commit(self) -> None:
         self._connection.commit()
@@ -199,7 +225,7 @@ def init_db() -> None:
                 )
         legacy_reports = conn.execute(
             "SELECT id, image_path FROM medical_reports "
-            "WHERE image_path NOT LIKE 'data:image/%%'"
+            "WHERE image_path NOT LIKE 'data:image/%'"
         ).fetchall()
         for report in legacy_reports:
             stored_path = str(report["image_path"] or "")
