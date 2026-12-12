@@ -199,7 +199,7 @@ def init_db() -> None:
                 )
         legacy_reports = conn.execute(
             "SELECT id, image_path FROM medical_reports "
-            "WHERE image_path NOT LIKE 'data:image/%'"
+            "WHERE image_path NOT LIKE 'data:image/%%'"
         ).fetchall()
         for report in legacy_reports:
             stored_path = str(report["image_path"] or "")
