@@ -1118,6 +1118,7 @@ def admin_view():
         patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
         reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
 
+    base_url = request.host_url.rstrip("/")
     html = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
     html += "<h1>🛡️ SASTRA Health — Database Monitor (Isolated Tables)</h1>"
 
@@ -1133,10 +1134,13 @@ def admin_view():
         </div>"""
     html += "</div>"
 
-    # 2. Separate Patients Section
+    # 2. Separate Patients Section (Auto-regenerates QR PNG if missing on Render)
     html += f"<h2 style='color:#34d399;margin-top:32px;'>👤 2. Registered Patients Table ({len(patients)})</h2>"
     html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
     for p in patients:
+        qr_file = QR_DIR / f"{p['health_id']}.png"
+        if not qr_file.exists():
+            generate_qr_image(p['health_id'], f"{base_url}/emergency/{p['health_id']}")
         html += f"""
         <div style='background:#1e293b;border:1px solid #059669;padding:16px;border-radius:12px;width:280px;'>
             <span style='background:#047857;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:bold;'>{p['health_id']}</span>
@@ -1160,6 +1164,7 @@ def admin_view():
         </div>"""
     html += "</div></body></html>"
     return html
+
 
 
 
