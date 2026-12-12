@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote_plus
 
 
 
@@ -52,7 +53,46 @@ CAMERA_TASKS = {
     "Using Asthma Inhaler",
     "Checking BP Cuff Position",
     "Guided Breathing Exercise",
+    "Deep Breathing for High BP",
+    "Shoulder Rehab Raises",
+    "Neck & Cervical Mobility",
+    "Knee Extension Rehab",
+    "Lower Back Cat-Cow Stretch",
+    "Seated Arm Curls",
+    "Post-Surgery Lung Spirometry",
+    "Wrist Carpal Tunnel Stretch",
+    "Balance & Posture Hold",
 }
+CARE_GUIDE_VIDEOS = (
+    {
+        "keywords": ("asthma inhaler", "inhaler technique"),
+        "video_id": "MVbXUdV5mHU",
+        "title": "How to use a pMDI inhaler",
+        "source": "Asthma + Lung UK",
+        "note": "This demonstration is for pMDI inhalers; follow the instructions for your own device.",
+    },
+    {
+        "keywords": ("blood pressure cuff", "bp cuff", "blood pressure measurement"),
+        "video_id": "rAwliNWe1bI",
+        "title": "How To Monitor Your Blood Pressure at Home",
+        "source": "American Heart Association",
+        "note": "Follow your clinician's advice and your monitor's instructions.",
+    },
+    {
+        "keywords": ("knee",),
+        "video_id": "t-EeQXBC8uI",
+        "title": "Joint School - Knee Exercises",
+        "source": "NHS Fife",
+        "note": "Only try movements that your clinician has advised are appropriate for you.",
+    },
+    {
+        "keywords": ("lower back", "back pain", "cat-cow", "cat cow"),
+        "video_id": "VDf43fOTH1E",
+        "title": "Back stretches",
+        "source": "NHS",
+        "note": "This is general back-mobility information, not a personalised plan; stop if a movement causes pain.",
+    },
+)
 PASSWORD_HASH_METHOD = "pbkdf2:sha256"
 
 app = Flask(__name__)
@@ -986,6 +1026,33 @@ def api_care_guide():
         report_summary=report_summary[:5000],
         target_lang=target_lang,
     )
+    video_query = str(result.get("video_query") or issue).strip()[:180]
+    normalized_issue = issue.lower()
+    video = next(
+        (
+            candidate
+            for candidate in CARE_GUIDE_VIDEOS
+            if any(keyword in normalized_issue for keyword in candidate["keywords"])
+        ),
+        None,
+    )
+    result.update({
+        "video_id": video["video_id"] if video else "",
+        "video_title": video["title"] if video else "",
+        "video_source": video["source"] if video else "",
+        "video_note": (
+            video["note"]
+            if video
+            else "No verified embedded tutorial is mapped to this topic. The player keeps its default video; use the search button for topic-specific tutorials."
+        ),
+        "video_embed_url": (
+            f"https://www.youtube.com/embed/{video['video_id']}" if video else ""
+        ),
+        "video_search_url": (
+            "https://www.youtube.com/results?search_query="
+            f"{quote_plus(video_query)}"
+        ),
+    })
     response_payload = {"status": "success", "data": result}
     if result.get("ai_note"):
         response_payload["message"] = f"AI note: {result['ai_note']}"

@@ -4,7 +4,6 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from typing import Any, Dict, Optional
-from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 from google import genai
@@ -14,37 +13,6 @@ from PIL import Image
 load_dotenv(override=True)
 MODEL_ID = "gemini-3.5-flash-lite"
 logger = logging.getLogger(__name__)
-
-CARE_GUIDE_VIDEOS = (
-    {
-        "keywords": ("inhaler", "asthma"),
-        "video_id": "MVbXUdV5mHU",
-        "title": "How to use a pMDI inhaler",
-        "source": "Asthma + Lung UK",
-        "note": "This demonstration is for pMDI inhalers; follow the instructions for your own device.",
-    },
-    {
-        "keywords": ("blood pressure", "bp cuff", "hypertension"),
-        "video_id": "rAwliNWe1bI",
-        "title": "How To Monitor Your Blood Pressure at Home",
-        "source": "American Heart Association",
-        "note": "Follow your clinician's advice and your monitor's instructions.",
-    },
-    {
-        "keywords": ("knee", "joint"),
-        "video_id": "t-EeQXBC8uI",
-        "title": "Joint School - Knee Exercises",
-        "source": "NHS Fife",
-        "note": "Only try movements that your clinician has advised are appropriate for you.",
-    },
-    {
-        "keywords": ("back", "spine"),
-        "video_id": "VDf43fOTH1E",
-        "title": "Back stretches",
-        "source": "NHS",
-        "note": "Stop if a movement causes pain and ask your clinician for advice.",
-    },
-)
 
 
 def _get_client() -> Optional[genai.Client]:
@@ -343,26 +311,32 @@ def _fallback_video_query(issue: str) -> str:
     normalized_issue = (issue or "").strip()
     issue_lower = normalized_issue.lower()
     if any(term in issue_lower for term in ("inhaler", "asthma")):
-        return "official asthma inhaler technique how to use inhaler patient education"
+        return "Asthma + Lung UK pMDI inhaler technique"
     if any(term in issue_lower for term in ("knee", "joint")):
-        return "hospital physiotherapy knee exercise patient education"
+        return "NHS Fife knee extension physiotherapy exercises"
     if any(term in issue_lower for term in ("back", "spine")):
-        return "hospital physiotherapy lower back care patient education"
-    if any(term in issue_lower for term in ("blood pressure", "bp cuff", "hypertension")):
-        return "hospital how to position blood pressure cuff patient education"
+        return "NHS lower back mobility and cat cow stretches"
+    if any(term in issue_lower for term in ("blood pressure cuff", "bp cuff", "blood pressure measurement")):
+        return "American Heart Association how to monitor blood pressure at home"
+    if "breath" in issue_lower and any(term in issue_lower for term in ("high bp", "blood pressure", "hypertension")):
+        return "hospital gentle paced breathing for relaxation; follow clinician guidance for high blood pressure"
+    if any(term in issue_lower for term in ("high bp", "hypertension")):
+        return "reputable hospital hypertension patient education and clinician guidance"
     if "shoulder" in issue_lower:
-        return "hospital shoulder physiotherapy patient education"
+        return "hospital shoulder rehabilitation raises physiotherapy"
+    if "neck" in issue_lower or "cervical" in issue_lower:
+        return "hospital neck cervical mobility physiotherapy"
+    if "wrist" in issue_lower or "carpal tunnel" in issue_lower:
+        return "hospital carpal tunnel wrist stretch patient education"
+    if "spirometry" in issue_lower or "post-surgery" in issue_lower:
+        return "hospital incentive spirometer post surgery instructions"
+    if "balance" in issue_lower or "posture" in issue_lower:
+        return "hospital balance and posture exercises patient education"
+    if "arm curl" in issue_lower or "seated arm" in issue_lower:
+        return "hospital seated arm curl rehabilitation demonstration"
     if "breath" in issue_lower:
-        return "hospital guided breathing exercise patient education"
+        return "hospital paced breathing exercise patient education"
     return f"{normalized_issue or 'general health care'} patient education demonstration"
-
-
-def _care_video_for_issue(issue: str) -> Optional[Dict[str, str]]:
-    issue_lower = (issue or "").lower()
-    for video in CARE_GUIDE_VIDEOS:
-        if any(keyword in issue_lower for keyword in video["keywords"]):
-            return video
-    return None
 
 
 def generate_care_guide(
@@ -427,25 +401,10 @@ def generate_care_guide(
         ai_note = _short_ai_error_reason(exc)
         logger.warning("Gemini care guide failed: %s", ai_note)
 
-    video = _care_video_for_issue(issue)
-    video_id = video["video_id"] if video else None
-    video_embed_url = (
-        f"https://www.youtube.com/embed/{video_id}" if video_id else ""
-    )
-    video_search_url = (
-        "https://www.youtube.com/results?search_query="
-        f"{quote_plus(video_query)}"
-    )
     return {
         "issue": issue or "General care",
         "report_summary": fallback_summary,
         "video_query": video_query,
-        "video_id": video_id,
-        "video_title": video["title"] if video else "",
-        "video_source": video["source"] if video else "",
-        "video_note": video["note"] if video else "",
-        "video_embed_url": video_embed_url,
-        "video_search_url": video_search_url,
         "posture_steps": fallback_steps,
         "disclaimer": (
             "यह सामान्य जानकारी है, निदान या उपचार का विकल्प नहीं। अपने चिकित्सक के निर्देशों का पालन करें।"

@@ -408,7 +408,7 @@
 
     {% else %}
       <!-- LOGGED-IN ISOLATED PATIENT VAULT -->
-      <section class="bg-gradient-to-r from-slate-900 via-slate-900 to-red-950/30 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <section class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div class="space-y-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-emerald-300 text-xs font-bold font-mono" id="activeHealthIdBadge">
@@ -423,10 +423,11 @@
             </button>
             <span class="text-xs text-slate-400" data-en="Your personal health profile" data-hi="आपकी निजी स्वास्थ्य प्रोफ़ाइल">Your personal health profile</span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-black text-white">{{ patient.full_name }}</h2>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">{{ patient['full_name'] }}</h2>
           <p class="text-xs text-slate-300">
-            <span data-en="Emergency contact:" data-hi="आपातकालीन संपर्क:">Emergency contact:</span> <strong class="text-white">{{ patient.contact_name or "Not set" }}</strong>
-            {% if patient.contact_phone %} ({{ patient.contact_phone }}){% endif %}
+            <span data-en="Emergency contact:" data-hi="आपातकालीन संपर्क:">Emergency contact:</span>
+            <strong class="text-white">{{ patient['contact_name'] or "Not set" }}</strong>
+            {% if patient['contact_phone'] %} ({{ patient['contact_phone'] }}){% endif %}
           </p>
         </div>
 
@@ -696,12 +697,17 @@
               <div>
                 <label for="careGuideIssueSelect" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Select a care topic" data-hi="देखभाल का विषय चुनें">Select a care topic</label>
                 <select id="careGuideIssueSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
-                  <option value="Asthma inhaler technique" data-en="Asthma inhaler technique" data-hi="अस्थमा इनहेलर तकनीक">Asthma inhaler technique</option>
-                  <option value="Knee physiotherapy" data-en="Knee physiotherapy" data-hi="घुटने की फिजियोथेरेपी">Knee physiotherapy</option>
-                  <option value="Lower back pain care" data-en="Lower back pain care" data-hi="कमर दर्द की देखभाल">Lower back pain care</option>
-                  <option value="Blood pressure cuff position" data-en="Blood pressure cuff position" data-hi="ब्लड प्रेशर कफ की स्थिति">Blood pressure cuff position</option>
-                  <option value="Shoulder rehabilitation" data-en="Shoulder rehabilitation" data-hi="कंधे का पुनर्वास">Shoulder rehabilitation</option>
-                  <option value="Guided breathing exercise" data-en="Guided breathing exercise" data-hi="निर्देशित श्वास अभ्यास">Guided breathing exercise</option>
+                  <option value="Asthma Inhaler Technique" data-en="Asthma Inhaler Technique" data-hi="अस्थमा इनहेलर तकनीक">Asthma Inhaler Technique</option>
+                  <option value="Deep Breathing for High BP" data-en="Deep Breathing for High BP" data-hi="उच्च बीपी के लिए गहरी साँस">Deep Breathing for High BP</option>
+                  <option value="Shoulder Rehab Raises" data-en="Shoulder Rehab Raises" data-hi="कंधे उठाने का पुनर्वास">Shoulder Rehab Raises</option>
+                  <option value="Neck &amp; Cervical Mobility" data-en="Neck &amp; Cervical Mobility" data-hi="गर्दन की गतिशीलता">Neck &amp; Cervical Mobility</option>
+                  <option value="Knee Extension Rehab" data-en="Knee Extension Rehab" data-hi="घुटने को सीधा करने का पुनर्वास">Knee Extension Rehab</option>
+                  <option value="Lower Back Cat-Cow Stretch" data-en="Lower Back Cat-Cow Stretch" data-hi="कमर का कैट-काउ स्ट्रेच">Lower Back Cat-Cow Stretch</option>
+                  <option value="Seated Arm Curls" data-en="Seated Arm Curls" data-hi="बैठकर आर्म कर्ल">Seated Arm Curls</option>
+                  <option value="Post-Surgery Lung Spirometry" data-en="Post-Surgery Lung Spirometry" data-hi="सर्जरी के बाद फेफड़ों का स्पाइरोमेट्री अभ्यास">Post-Surgery Lung Spirometry</option>
+                  <option value="Wrist Carpal Tunnel Stretch" data-en="Wrist Carpal Tunnel Stretch" data-hi="कलाई और कार्पल टनल स्ट्रेच">Wrist Carpal Tunnel Stretch</option>
+                  <option value="Balance &amp; Posture Hold" data-en="Balance &amp; Posture Hold" data-hi="संतुलन और मुद्रा अभ्यास">Balance &amp; Posture Hold</option>
+                  <option value="Blood Pressure Cuff Position" data-en="Blood Pressure Cuff Position" data-hi="ब्लड प्रेशर कफ की स्थिति">Blood Pressure Cuff Position</option>
                 </select>
               </div>
               <div>
@@ -718,13 +724,13 @@
           <article class="min-w-0 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
               <div>
                 <h3 class="text-lg font-bold text-white" data-en="▶️ Guided video tutorial" data-hi="▶️ वीडियो मार्गदर्शन">▶️ Guided video tutorial</h3>
-                <p id="careGuideVideoQuery" class="mt-1 min-h-5 text-sm text-slate-400" data-en="Your topic-specific tutorial will appear here." data-hi="आपके विषय से जुड़ा वीडियो यहाँ दिखाई देगा।">Your topic-specific tutorial will appear here.</p>
+                <p id="careGuideVideoQuery" class="mt-1 min-h-5 text-sm text-slate-400" data-en="Asthma + Lung UK · pMDI inhaler technique" data-hi="Asthma + Lung UK · pMDI इनहेलर तकनीक">Asthma + Lung UK · pMDI inhaler technique</p>
               </div>
               <div class="aspect-video overflow-hidden rounded-xl border border-slate-700 bg-black">
-                <iframe id="careGuideVideo" class="h-full w-full" src="about:blank" title="Care guide video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                <iframe id="careGuideVideo" class="h-full w-full" src="https://www.youtube.com/embed/MVbXUdV5mHU?autoplay=1&amp;rel=0" title="Asthma + Lung UK pMDI inhaler technique" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
               </div>
-              <p id="careGuideVideoNote" class="hidden text-xs leading-relaxed text-amber-300"></p>
-              <a id="careGuideSearchLink" class="hidden w-fit text-sm font-semibold text-sky-300 underline underline-offset-2" href="#" target="_blank" rel="noopener noreferrer" data-en="Search this topic on YouTube" data-hi="YouTube पर इस विषय के वीडियो खोजें">Search this topic on YouTube</a>
+              <p id="careGuideVideoNote" class="text-xs leading-relaxed text-amber-300">Asthma + Lung UK pMDI inhaler demonstration. Follow the instructions for your own device.</p>
+              <a id="careGuideSearchLink" class="w-fit rounded-lg border border-sky-700 px-3 py-2 text-sm font-semibold text-sky-300 underline underline-offset-2" href="https://www.youtube.com/results?search_query=Asthma+Lung+UK+pMDI+inhaler+technique" target="_blank" rel="noopener noreferrer" data-en="Open on YouTube ↗" data-hi="YouTube पर खोलें ↗">Open on YouTube ↗</a>
               <div>
                 <h4 class="mb-2 text-sm font-bold text-white" data-en="Posture and setup checkpoints" data-hi="मुद्रा और तैयारी के चरण">Posture and setup checkpoints</h4>
                 <ol id="carePostureSteps" class="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-300">
@@ -741,8 +747,8 @@
                 <p class="mt-1 text-sm text-slate-400" data-en="Frames are resized to at most 800px, sent every 4 seconds while tracking, and discarded after analysis." data-hi="ट्रैकिंग के दौरान हर 4 सेकंड में अधिकतम 800px का फ़्रेम भेजा जाता है और विश्लेषण के बाद हटा दिया जाता है।">Frames are resized to at most 800px, sent every 4 seconds while tracking, and discarded after analysis.</p>
               </div>
               <div id="careCameraFrame" class="relative hidden w-full aspect-video max-h-80 overflow-hidden rounded-xl bg-black">
-                <video id="careCameraVideo" class="absolute inset-0 h-full w-full object-cover" autoplay playsinline muted></video>
-                <canvas id="careCameraOverlay" class="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true"></canvas>
+                <video id="careCameraVideo" class="absolute inset-0 h-full w-full object-cover -scale-x-100" autoplay playsinline muted></video>
+                <canvas id="careCameraOverlay" class="absolute inset-0 h-full w-full pointer-events-none -scale-x-100" aria-hidden="true"></canvas>
                 <span id="careMovementBadge" class="absolute left-2 right-2 top-2 rounded-lg bg-amber-500/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg" aria-live="polite">🟡 Hold Steady for Check</span>
             </div>
               <canvas id="careCameraCanvas" class="hidden"></canvas>
@@ -766,11 +772,38 @@
               <label for="careTaskSelect" class="block text-xs font-semibold text-slate-300" data-en="Camera-check activity" data-hi="कैमरा जाँच गतिविधि">Camera-check activity</label>
               <select id="careTaskSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
                 <option value="Using Asthma Inhaler" data-en="Using Asthma Inhaler" data-hi="इनहेलर का उपयोग">Using Asthma Inhaler</option>
+                <option value="Shoulder Rehab Raises" data-en="Shoulder Rehab Raises" data-hi="कंधे उठाने का पुनर्वास">Shoulder Rehab Raises</option>
+                <option value="Knee Extension Rehab" data-en="Knee Extension Rehab" data-hi="घुटने को सीधा करने का पुनर्वास">Knee Extension Rehab</option>
+                <option value="Seated Arm Curls" data-en="Seated Arm Curls" data-hi="बैठकर आर्म कर्ल">Seated Arm Curls</option>
                 <option value="Checking BP Cuff Position" data-en="Checking BP Cuff Position" data-hi="बीपी कफ की स्थिति जाँचें">Checking BP Cuff Position</option>
-                <option value="Guided Breathing Exercise" data-en="Guided Breathing Exercise" data-hi="निर्देशित श्वास अभ्यास">Guided Breathing Exercise</option>
+                <option value="Deep Breathing for High BP" data-en="Deep Breathing for High BP" data-hi="उच्च बीपी के लिए गहरी साँस">Deep Breathing for High BP</option>
+                <option value="Neck &amp; Cervical Mobility" data-en="Neck &amp; Cervical Mobility" data-hi="गर्दन की गतिशीलता">Neck &amp; Cervical Mobility</option>
+                <option value="Lower Back Cat-Cow Stretch" data-en="Lower Back Cat-Cow Stretch" data-hi="कमर का कैट-काउ स्ट्रेच">Lower Back Cat-Cow Stretch</option>
+                <option value="Post-Surgery Lung Spirometry" data-en="Post-Surgery Lung Spirometry" data-hi="सर्जरी के बाद फेफड़ों का स्पाइरोमेट्री अभ्यास">Post-Surgery Lung Spirometry</option>
+                <option value="Wrist Carpal Tunnel Stretch" data-en="Wrist Carpal Tunnel Stretch" data-hi="कलाई और कार्पल टनल स्ट्रेच">Wrist Carpal Tunnel Stretch</option>
+                <option value="Balance &amp; Posture Hold" data-en="Balance &amp; Posture Hold" data-hi="संतुलन और मुद्रा अभ्यास">Balance &amp; Posture Hold</option>
               </select>
+              <div class="rounded-xl border border-cyan-900 bg-slate-950 p-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <p id="careRepCounter" class="text-lg font-black tracking-wider text-cyan-300" aria-live="polite">REPS: 0 / 10</p>
+                  <div class="flex items-center gap-2">
+                    <label for="careRepTargetSelect" class="text-xs font-semibold text-slate-300" data-en="Target" data-hi="लक्ष्य">Target</label>
+                    <select id="careRepTargetSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm text-white" aria-label="Target repetitions">
+                      <option value="5">5</option>
+                      <option value="10" selected>10</option>
+                      <option value="15">15</option>
+                    </select>
+                    <span class="text-sm text-slate-400" data-en="reps" data-hi="रेप">reps</span>
+                  </div>
+                </div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-700">
+                  <div id="careRepProgress" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-[width] duration-300"></div>
+                </div>
+                <p id="careFormStatus" class="mt-3 text-sm font-black text-amber-300" aria-live="polite">🟡 Waiting for pose tracking</p>
+                <button id="resetCareRepsBtn" type="button" class="mt-3 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800" data-en="🔄 Reset Counter" data-hi="🔄 काउंटर रीसेट करें">🔄 Reset Counter</button>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button id="startCareCameraBtn" type="button" class="rounded-xl border border-emerald-400 bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-sm font-bold text-white" data-en="▶️ Start Live Movement Tracking" data-hi="▶️ लाइव मूवमेंट ट्रैकिंग शुरू करें">▶️ Start Live Movement Tracking</button>
+                <button id="startCareCameraBtn" type="button" class="rounded-xl border border-emerald-400 bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-sm font-bold text-white" data-en="▶️ Start Live Body Tracking" data-hi="▶️ लाइव बॉडी ट्रैकिंग शुरू करें">▶️ Start Live Body Tracking</button>
                 <button id="captureCareImageBtn" type="button" disabled class="rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" data-en="📸 Instant Check Now" data-hi="📸 अभी तुरंत जाँचें">📸 Instant Check Now</button>
               </div>
               <p id="careCameraStatus" class="hidden rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300" role="status" aria-live="polite"></p>
@@ -779,7 +812,7 @@
                 <p id="careCameraAdjustment" class="text-sm leading-relaxed text-emerald-300"></p>
                 <p id="careCameraDisclaimer" class="border-t border-slate-800 pt-3 text-xs text-amber-300"></p>
               </div>
-              <p class="text-xs leading-relaxed text-amber-300" data-en="Movement and symmetry bars are rough camera-based estimates, not clinical measurements. This is general wellness and technique guidance only — not a diagnosis. Frames are temporary; press the tracking button again to stop the camera and uploads." data-hi="गति और संतुलन बार कैमरे के मोटे अनुमान हैं, चिकित्सकीय माप नहीं। यह सामान्य स्वास्थ्य मार्गदर्शन है, निदान नहीं। फ़्रेम अस्थायी हैं; कैमरा और अपलोड रोकने के लिए ट्रैकिंग बटन दोबारा दबाएँ।">Movement and symmetry bars are rough camera-based estimates, not clinical measurements. This is general wellness and technique guidance only — not a diagnosis. Frames are temporary; press the tracking button again to stop the camera and uploads.</p>
+              <p class="text-xs leading-relaxed text-amber-300" data-en="Movement bars and MediaPipe rep counts are estimates, not clinical measurements or proof of proper form. Rep counting is available for shoulder raises, knee extensions, and seated arm curls when landmarks are clear; other activities still receive camera guidance without rep counts. This is general wellness guidance, not a diagnosis. Frames are temporary; stop tracking to turn off the camera and uploads." data-hi="गति बार और MediaPipe रेप अनुमान हैं, चिकित्सकीय माप या सही मुद्रा का प्रमाण नहीं। स्पष्ट लैंडमार्क होने पर कंधे उठाने, घुटना सीधा करने और बैठकर आर्म कर्ल की गिनती उपलब्ध है; अन्य गतिविधियों में रेप गिने बिना कैमरा मार्गदर्शन मिलेगा। यह सामान्य स्वास्थ्य मार्गदर्शन है, निदान नहीं। ट्रैकिंग रोकने पर कैमरा और अपलोड बंद हो जाते हैं।">Movement bars and MediaPipe rep counts are estimates, not clinical measurements or proof of proper form. Rep counting is available for shoulder raises, knee extensions, and seated arm curls when landmarks are clear; other activities still receive camera guidance without rep counts. This is general wellness guidance, not a diagnosis. Frames are temporary; stop tracking to turn off the camera and uploads.</p>
           </article>
         </div>
       </section>
@@ -1192,6 +1225,109 @@
     const careGuideSearchLink = document.getElementById("careGuideSearchLink");
     const carePostureSteps = document.getElementById("carePostureSteps");
     const careGuideReportSummary = document.getElementById("careGuideReportSummary");
+    const CARE_STUDIO_DEFAULT_VIDEO_ID = "MVbXUdV5mHU";
+    const careTopicVideos = [
+      {
+        keywords: ["asthma", "inhaler"],
+        id: "MVbXUdV5mHU",
+        title: "How to use a pMDI inhaler",
+        source: "Asthma + Lung UK",
+        query: "Asthma + Lung UK pMDI inhaler technique",
+        note: "This demonstrates pMDI devices; follow the instructions for your own inhaler.",
+        noteHi: "यह pMDI डिवाइस का प्रदर्शन है; अपने इनहेलर के निर्देशों का पालन करें।",
+      },
+      {
+        keywords: ["blood pressure cuff", "bp cuff", "checking bp"],
+        id: "rAwliNWe1bI",
+        title: "How To Monitor Your Blood Pressure at Home",
+        source: "American Heart Association",
+        query: "American Heart Association blood pressure cuff home monitoring",
+        note: "Follow your clinician's advice and your monitor's instructions.",
+        noteHi: "अपने चिकित्सक और मॉनिटर के निर्देशों का पालन करें।",
+      },
+      {
+        keywords: ["neck", "cervical"],
+        id: "2NOsE-VPpkE",
+        title: "Neck Pain Stretches & Exercises",
+        source: "Ask Doctor Jo",
+        query: "Ask Doctor Jo neck pain stretches exercises",
+        note: "Stop if a movement causes pain; ask your clinician which movements are suitable for you.",
+        noteHi: "दर्द होने पर रुकें; अपने चिकित्सक से पूछें कि कौन-सी गतिविधियाँ आपके लिए उपयुक्त हैं।",
+      },
+      {
+        keywords: ["knee"],
+        id: "t-EeQXBC8uI",
+        title: "Joint School - Knee Exercises",
+        source: "NHS Fife",
+        query: "NHS Fife knee physiotherapy exercises",
+        note: "Only try movements your clinician has advised are appropriate for you.",
+        noteHi: "केवल वही गतिविधियाँ करें जिन्हें आपके चिकित्सक ने आपके लिए उपयुक्त बताया हो।",
+      },
+      {
+        keywords: ["lower back", "back pain", "cat-cow", "cat cow"],
+        id: "VDf43fOTH1E",
+        title: "Back stretches",
+        source: "NHS",
+        query: "NHS back stretches patient guidance",
+        note: "This is general mobility information, not a personalised plan; stop if a movement causes pain.",
+        noteHi: "यह सामान्य गतिशीलता जानकारी है, व्यक्तिगत योजना नहीं; दर्द होने पर रुकें।",
+      },
+      {
+        keywords: ["arm curl", "arm curls", "biceps curl"],
+        id: "ykJmrZ5v0Oo",
+        title: "How to Do a Dumbbell Biceps Curl",
+        source: "Howcast",
+        query: "Howcast seated arm curl exercise",
+        note: "This is a general exercise demonstration; use weights only if your clinician has cleared them.",
+        noteHi: "यह सामान्य व्यायाम प्रदर्शन है; वजन का उपयोग केवल चिकित्सक की अनुमति से करें।",
+      },
+      {
+        keywords: ["wrist", "carpal tunnel"],
+        id: "EiRC80FJbHU",
+        title: "Hand + Wrist Exercises For Gamers",
+        source: "Dr. Levi Harrison",
+        query: "Dr Levi Harrison hand wrist exercises",
+        note: "This is general hand and wrist information, not a carpal tunnel treatment plan.",
+        noteHi: "यह हाथ और कलाई की सामान्य जानकारी है, कार्पल टनल उपचार योजना नहीं।",
+      },
+    ];
+    let careGuideRequestVersion = 0;
+    function invalidateCareGuideRequest() {
+      careGuideRequestVersion += 1;
+      if (generateCareGuideBtn) generateCareGuideBtn.disabled = false;
+      if (autoDetectCareGuideBtn) autoDetectCareGuideBtn.disabled = false;
+    }
+    function updateCareVideoForTopic(topic, suggestedQuery) {
+      if (!careGuideVideo || !careGuideSearchLink) return;
+      const cleanTopic = String(topic || "").trim().slice(0, 180) || "general health care";
+      const normalizedTopic = cleanTopic.toLowerCase();
+      const video = careTopicVideos.find((candidate) =>
+        candidate.keywords.some((keyword) => normalizedTopic.includes(keyword))
+      );
+      const query = String(suggestedQuery || (video ? video.query : `${cleanTopic} patient education tutorial`))
+        .trim()
+        .slice(0, 240);
+      const searchUrl = new URL("https://www.youtube.com/results");
+      searchUrl.searchParams.set("search_query", query);
+      careGuideSearchLink.href = searchUrl.href;
+      careGuideSearchLink.classList.remove("hidden");
+      if (video) {
+        careGuideVideo.src = `https://www.youtube.com/embed/${video.id}?autoplay=1&rel=0`;
+        careGuideVideo.title = `${video.title} — ${video.source}`;
+        careGuideVideoQuery.textContent = `${video.title} · ${video.source}`;
+        careGuideVideoNote.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? video.noteHi
+          : video.note;
+      } else {
+        careGuideVideo.src = `https://www.youtube.com/embed/${CARE_STUDIO_DEFAULT_VIDEO_ID}?autoplay=1&rel=0`;
+        careGuideVideo.title = "Default patient education video";
+        careGuideVideoQuery.textContent = query;
+        careGuideVideoNote.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? `“${cleanTopic}” के लिए सत्यापित इन-पेज वीडियो उपलब्ध नहीं है। डिफ़ॉल्ट वीडियो अलग विषय पर है; संबंधित वीडियो के लिए YouTube खोजें।`
+          : `No verified in-page video is available for “${cleanTopic}”. The default video covers a different topic; use YouTube search for a relevant tutorial.`;
+      }
+      careGuideVideoNote.classList.remove("hidden");
+    }
     if (generateCareGuideBtn && autoDetectCareGuideBtn) {
     function showCareGuideStatus(message, isError) {
       careGuideStatus.textContent = message;
@@ -1203,6 +1339,8 @@
     async function requestCareGuide(autoDetect) {
       const language = window.getAppLanguage && window.getAppLanguage() === "hi" ? "hi" : "en";
       const issue = autoDetect ? "" : (careGuideIssueText.value.trim() || careGuideIssueSelect.value);
+      const requestVersion = ++careGuideRequestVersion;
+      if (!autoDetect) updateCareVideoForTopic(issue);
       generateCareGuideBtn.disabled = true;
       autoDetectCareGuideBtn.disabled = true;
       showCareGuideStatus(
@@ -1219,32 +1357,9 @@
         if (!response.ok || result.status !== "success") {
           throw new Error(result.message || "Could not create a care guide.");
         }
+        if (requestVersion !== careGuideRequestVersion) return;
         const data = result.data;
-        careGuideVideoQuery.textContent = data.video_title && data.video_source
-          ? `${data.video_title} · ${data.video_source}`
-          : data.video_query || "";
-        careGuideVideoNote.textContent = data.video_note || "";
-        careGuideVideoNote.classList.toggle("hidden", !data.video_note);
-        if (data.video_id && data.video_embed_url) {
-          const embedUrl = new URL(data.video_embed_url);
-          if (
-            !/^[A-Za-z0-9_-]{11}$/.test(data.video_id)
-            || embedUrl.origin !== "https://www.youtube.com"
-            || embedUrl.pathname !== `/embed/${data.video_id}`
-          ) {
-            throw new Error("The video link could not be validated.");
-          }
-          careGuideVideo.src = embedUrl.href;
-          careGuideSearchLink.classList.add("hidden");
-        } else {
-          const searchUrl = new URL(data.video_search_url);
-          if (searchUrl.origin !== "https://www.youtube.com" || searchUrl.pathname !== "/results") {
-            throw new Error("The video search link could not be validated.");
-          }
-          careGuideVideo.src = "about:blank";
-          careGuideSearchLink.href = searchUrl.href;
-          careGuideSearchLink.classList.remove("hidden");
-        }
+        updateCareVideoForTopic(data.issue || issue, data.video_query);
         carePostureSteps.textContent = "";
         (data.posture_steps || []).slice(0, 3).forEach((step) => {
           const item = document.createElement("li");
@@ -1268,16 +1383,31 @@
           false
         );
       } catch (error) {
+        if (requestVersion !== careGuideRequestVersion) return;
         showCareGuideStatus(error.message || "Could not create a care guide.", true);
       } finally {
-        generateCareGuideBtn.disabled = false;
-        autoDetectCareGuideBtn.disabled = false;
+        if (requestVersion === careGuideRequestVersion) {
+          generateCareGuideBtn.disabled = false;
+          autoDetectCareGuideBtn.disabled = false;
+        }
       }
     }
     generateCareGuideBtn.addEventListener("click", () => requestCareGuide(false));
     autoDetectCareGuideBtn.addEventListener("click", () => requestCareGuide(true));
+    careGuideIssueSelect.addEventListener("change", () => {
+      invalidateCareGuideRequest();
+      careGuideIssueText.value = "";
+      updateCareVideoForTopic(careGuideIssueSelect.value);
+    });
+    careGuideIssueText.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      requestCareGuide(false);
+    });
     }
 
+    let isCameraTrackingActive = false;
+    let cameraAbortController = null;
     const careCameraFrame = document.getElementById("careCameraFrame");
     if (careCameraFrame) {
     const careCameraVideo = document.getElementById("careCameraVideo");
@@ -1290,6 +1420,12 @@
     const careSymmetryBar = document.getElementById("careSymmetryBar");
     const careSymmetryValue = document.getElementById("careSymmetryValue");
     const careRepStability = document.getElementById("careRepStability");
+    const careRepCounter = document.getElementById("careRepCounter");
+    const careRepProgress = document.getElementById("careRepProgress");
+    const careRepTargetSelect = document.getElementById("careRepTargetSelect");
+    const resetCareRepsBtn = document.getElementById("resetCareRepsBtn");
+    const careFormStatus = document.getElementById("careFormStatus");
+    const careTaskSelect = document.getElementById("careTaskSelect");
     const startCareCameraBtn = document.getElementById("startCareCameraBtn");
     const captureCareImageBtn = document.getElementById("captureCareImageBtn");
     const careCameraStatus = document.getElementById("careCameraStatus");
@@ -1299,17 +1435,31 @@
     careMotionCanvas.height = 32;
     const careMotionContext = careMotionCanvas.getContext("2d", { willReadFrequently: true });
     const careOverlayContext = careCameraOverlay.getContext("2d");
+    const carePoseConnections = [
+      [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+      [11, 23], [12, 24], [23, 24], [23, 25], [25, 27],
+      [24, 26], [26, 28], [27, 29], [28, 30], [29, 31], [30, 32],
+    ];
     let careCameraStream = null;
     let careTrackingActive = false;
+    let careCameraRunId = 0;
     let careAnimationFrame = 0;
     let carePreviousLuma = null;
-    let carePreviousMovement = false;
     let careStableSince = null;
     let careRepCount = 0;
+    let careRepPhase = "start";
+    let careRepTarget = Number(careRepTargetSelect.value) || 10;
+    let careRepCompleteAnnounced = false;
+    let carePose = null;
+    let carePoseReady = false;
+    let carePoseBusy = false;
+    let carePoseLastSent = 0;
+    let careMediaPipeLoadPromise = null;
     let careLastAutomaticCheck = 0;
     let careCheckInFlight = false;
     let careLastSpokenFeedback = "";
     let careLastSpeechAt = 0;
+    let careAudioContext = null;
 
     function careLanguage() {
       return window.getAppLanguage && window.getAppLanguage() === "hi" ? "hi" : "en";
@@ -1321,31 +1471,325 @@
         : "rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm text-slate-300";
       careCameraStatus.classList.remove("hidden");
     }
-    function drawCarePostureGuide(width, height) {
+    function loadCareScript(src) {
+      return new Promise((resolve) => {
+        const existing = document.querySelector(`script[data-care-mediapipe="${src}"]`);
+        if (existing && existing.dataset.loaded === "true") {
+          resolve(true);
+          return;
+        }
+        const script = existing || document.createElement("script");
+        let settled = false;
+        const finish = (loaded) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeoutId);
+          script.dataset.loaded = loaded ? "true" : "false";
+          resolve(loaded);
+        };
+        const timeoutId = window.setTimeout(() => finish(false), 7000);
+        script.addEventListener("load", () => finish(true), { once: true });
+        script.addEventListener("error", () => finish(false), { once: true });
+        if (!existing) {
+          script.src = src;
+          script.async = true;
+          script.dataset.careMediapipe = src;
+          document.head.appendChild(script);
+        }
+      });
+    }
+    function ensureCarePoseLibrary() {
+      if (typeof window.Pose === "function" && typeof window.Camera === "function") {
+        return Promise.resolve(true);
+      }
+      if (!careMediaPipeLoadPromise) {
+        careMediaPipeLoadPromise = Promise.all([
+          loadCareScript("https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"),
+          loadCareScript("https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"),
+        ]).then((loaded) => loaded.every(Boolean)
+          && typeof window.Pose === "function"
+          && typeof window.Camera === "function");
+      }
+      return careMediaPipeLoadPromise;
+    }
+    function resizeCareOverlay() {
+      const width = careCameraVideo.videoWidth;
+      const height = careCameraVideo.videoHeight;
+      if (!width || !height) return false;
       if (careCameraOverlay.width !== width || careCameraOverlay.height !== height) {
         careCameraOverlay.width = width;
         careCameraOverlay.height = height;
       }
+      return true;
+    }
+    function drawCareGuide(width, height) {
       careOverlayContext.clearRect(0, 0, width, height);
-      careOverlayContext.strokeStyle = "rgba(52, 211, 153, 0.9)";
-      careOverlayContext.lineWidth = Math.max(2, width / 240);
-      careOverlayContext.setLineDash([width / 45, width / 65]);
-      careOverlayContext.strokeRect(width * 0.25, height * 0.08, width * 0.5, height * 0.84);
+      careOverlayContext.strokeStyle = "rgba(16, 230, 255, 0.72)";
+      careOverlayContext.lineWidth = Math.max(2, width / 260);
+      careOverlayContext.setLineDash([width / 50, width / 70]);
+      careOverlayContext.strokeRect(width * 0.2, height * 0.05, width * 0.6, height * 0.9);
       careOverlayContext.setLineDash([]);
-      careOverlayContext.strokeStyle = "rgba(255, 255, 255, 0.72)";
-      careOverlayContext.lineWidth = Math.max(1, width / 420);
+      careOverlayContext.strokeStyle = "rgba(255, 255, 255, 0.5)";
+      careOverlayContext.lineWidth = Math.max(1, width / 500);
       careOverlayContext.beginPath();
-      careOverlayContext.moveTo(width * 0.5, height * 0.08);
-      careOverlayContext.lineTo(width * 0.5, height * 0.92);
-      careOverlayContext.moveTo(width * 0.34, height * 0.36);
-      careOverlayContext.lineTo(width * 0.66, height * 0.36);
+      careOverlayContext.moveTo(width * 0.5, height * 0.05);
+      careOverlayContext.lineTo(width * 0.5, height * 0.95);
       careOverlayContext.stroke();
+    }
+    function drawCareSkeleton(landmarks) {
+      if (!resizeCareOverlay()) return;
+      const width = careCameraOverlay.width;
+      const height = careCameraOverlay.height;
+      drawCareGuide(width, height);
+      if (!landmarks) return;
+      careOverlayContext.save();
+      careOverlayContext.lineCap = "round";
+      careOverlayContext.lineJoin = "round";
+      careOverlayContext.strokeStyle = "#00e5ff";
+      careOverlayContext.lineWidth = Math.max(3, width / 180);
+      careOverlayContext.shadowColor = "#00e5ff";
+      careOverlayContext.shadowBlur = Math.max(8, width / 45);
+      carePoseConnections.forEach(([start, end]) => {
+        const first = landmarks[start];
+        const second = landmarks[end];
+        if (!first || !second || (first.visibility || 0) < 0.5 || (second.visibility || 0) < 0.5) return;
+        careOverlayContext.beginPath();
+        careOverlayContext.moveTo(first.x * width, first.y * height);
+        careOverlayContext.lineTo(second.x * width, second.y * height);
+        careOverlayContext.stroke();
+      });
+      careOverlayContext.shadowColor = "#34d399";
+      careOverlayContext.fillStyle = "#34d399";
+      [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((index) => {
+        const point = landmarks[index];
+        if (!point || (point.visibility || 0) < 0.5) return;
+        careOverlayContext.beginPath();
+        careOverlayContext.arc(point.x * width, point.y * height, Math.max(5, width / 100), 0, Math.PI * 2);
+        careOverlayContext.fill();
+      });
+      careOverlayContext.restore();
+    }
+    function carePointVisible(point) {
+      return Boolean(point && (point.visibility || 0) >= 0.6);
+    }
+    function careJointAngle(a, b, c) {
+      const firstX = a.x - b.x;
+      const firstY = a.y - b.y;
+      const secondX = c.x - b.x;
+      const secondY = c.y - b.y;
+      const dot = firstX * secondX + firstY * secondY;
+      const magnitude = Math.hypot(firstX, firstY) * Math.hypot(secondX, secondY);
+      if (!magnitude) return 0;
+      return Math.acos(Math.max(-1, Math.min(1, dot / magnitude))) * 180 / Math.PI;
+    }
+    function setCareFormStatus(en, hi, good) {
+      careFormStatus.textContent = careLanguage() === "hi" ? hi : en;
+      careFormStatus.className = `mt-3 text-sm font-black ${good ? "text-emerald-300" : "text-amber-300"}`;
+    }
+    function updateCareRepDisplay() {
+      careRepCounter.textContent = careLanguage() === "hi"
+        ? `रेप: ${careRepCount} / ${careRepTarget}`
+        : `REPS: ${careRepCount} / ${careRepTarget}`;
+      careRepProgress.style.width = `${Math.min(100, careRepCount / careRepTarget * 100)}%`;
+    }
+    function resetCareRepCounter() {
+      careRepCount = 0;
+      careRepPhase = "start";
+      careRepCompleteAnnounced = false;
+      updateCareRepDisplay();
+      setCareFormStatus("🟡 Waiting for a complete, supported movement cycle", "🟡 पूरे और समर्थित मूवमेंट चक्र की प्रतीक्षा", false);
+    }
+    function speakCareText(text) {
+      if (!("speechSynthesis" in window) || !text) return;
+      const language = careLanguage();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
+      utterance.rate = 0.95;
+      utterance.pitch = 1;
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice = language === "hi"
+        ? voices.find((voice) => /Google हिन्दी|Microsoft Swara/i.test(voice.name))
+        : voices.find((voice) => /Microsoft Neerja|Google UK English Female/i.test(voice.name))
+          || voices.find((voice) => /^en-IN/i.test(voice.lang));
+      if (preferredVoice) utterance.voice = preferredVoice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    }
+    function playCareCelebration() {
+      try {
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) return;
+        careAudioContext = careAudioContext || new AudioContextType();
+        if (careAudioContext.state === "suspended") careAudioContext.resume();
+        [659, 784, 1047].forEach((frequency, index) => {
+          const oscillator = careAudioContext.createOscillator();
+          const gain = careAudioContext.createGain();
+          const startAt = careAudioContext.currentTime + index * 0.13;
+          oscillator.type = "sine";
+          oscillator.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.14, startAt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.24);
+          oscillator.connect(gain);
+          gain.connect(careAudioContext.destination);
+          oscillator.start(startAt);
+          oscillator.stop(startAt + 0.25);
+        });
+      } catch (error) {
+        console.warn("Care-studio completion chime could not play.", error);
+      }
+    }
+    function countCareRep() {
+      if (careRepCount >= careRepTarget) return;
+      careRepCount += 1;
+      updateCareRepDisplay();
+      if (careRepCount === careRepTarget && !careRepCompleteAnnounced) {
+        careRepCompleteAnnounced = true;
+        const message = careLanguage() === "hi"
+          ? `${careRepTarget} रेप पूरे हुए! बहुत अच्छा काम!`
+          : `${careRepTarget} reps complete! Great job!`;
+        setCareFormStatus(`✅ ${message}`, `✅ ${message}`, true);
+        playCareCelebration();
+        speakCareText(message);
+      }
+    }
+    function processCarePose(landmarks) {
+      if (!landmarks) {
+        careRepPhase = "start";
+        setCareFormStatus("🟡 Move into view so your pose can be tracked", "🟡 ट्रैकिंग के लिए कैमरे के सामने आएँ", false);
+        return;
+      }
+      if (careRepCount >= careRepTarget) {
+        const complete = careLanguage() === "hi"
+          ? `✅ ${careRepTarget} रेप पूरे हुए! बहुत अच्छा काम!`
+          : `✅ ${careRepTarget} reps complete! Great job!`;
+        setCareFormStatus(complete, complete, true);
+        return;
+      }
+      const task = careTaskSelect.value;
+      const supportedTask = task.includes("Shoulder Rehab")
+        ? "shoulder"
+        : task.includes("Knee Extension")
+          ? "knee"
+          : task.includes("Arm Curls")
+            ? "curl"
+            : "";
+      if (!supportedTask) {
+        setCareFormStatus("🟡 Pose tracking is active; rep counting is not configured for this activity", "🟡 मुद्रा ट्रैकिंग चालू है; इस गतिविधि के लिए रेप गिनती उपलब्ध नहीं है", false);
+        return;
+      }
+      if (supportedTask === "shoulder") {
+        const left = [landmarks[11], landmarks[13], landmarks[15]];
+        const right = [landmarks[12], landmarks[14], landmarks[16]];
+        if (![...left, ...right].every(carePointVisible)) {
+          setCareFormStatus("🟡 Keep both shoulders, elbows and wrists visible", "🟡 दोनों कंधे, कोहनी और कलाई कैमरे में रखें", false);
+          return;
+        }
+        const straight = careJointAngle(...left) >= 125 && careJointAngle(...right) >= 125;
+        const wristsRaised = landmarks[15].y < landmarks[11].y - 0.025
+          && landmarks[16].y < landmarks[12].y - 0.025;
+        const wristsLowered = landmarks[15].y > landmarks[11].y + 0.055
+          && landmarks[16].y > landmarks[12].y + 0.055;
+        if (careRepPhase === "raised") {
+          if (!straight) {
+            setCareFormStatus("🟡 Keep your arms comfortably straight", "🟡 हाथों को आराम से सीधा रखें", false);
+          } else if (wristsLowered) {
+            careRepPhase = "start";
+            countCareRep();
+            if (careRepCount < careRepTarget) {
+              setCareFormStatus("✅ GOOD FORM — full shoulder raise cycle counted", "✅ सही मुद्रा — कंधे उठाने का पूरा चक्र गिना गया", true);
+            }
+          } else {
+            setCareFormStatus("🟢 GOOD FORM — lower your arms with control", "🟢 सही मुद्रा — हाथों को धीरे से नीचे लाएँ", true);
+          }
+        } else if (wristsRaised) {
+          if (straight) {
+            careRepPhase = "raised";
+            setCareFormStatus("🟢 GOOD FORM — now lower your arms with control", "🟢 सही मुद्रा — अब हाथों को धीरे से नीचे लाएँ", true);
+          } else {
+            setCareFormStatus("🟡 Straighten your arms before raising higher", "🟡 ऊपर उठाने से पहले हाथ सीधे करें", false);
+          }
+        } else {
+          setCareFormStatus("🟡 RAISE ARMS ABOVE SHOULDERS — rep not counted", "🟡 हाथों को कंधों से ऊपर उठाएँ — रेप नहीं गिना गया", false);
+        }
+        return;
+      }
+      if (supportedTask === "curl") {
+        const side = carePointVisible(landmarks[12]) && carePointVisible(landmarks[14]) && carePointVisible(landmarks[16])
+          ? [landmarks[12], landmarks[14], landmarks[16]]
+          : [landmarks[11], landmarks[13], landmarks[15]];
+        if (!side.every(carePointVisible)) {
+          setCareFormStatus("🟡 Keep one shoulder, elbow and wrist visible", "🟡 एक कंधा, कोहनी और कलाई कैमरे में रखें", false);
+          return;
+        }
+        const [shoulder, elbow, wrist] = side;
+        const angle = careJointAngle(shoulder, elbow, wrist);
+        if (Math.abs(elbow.x - shoulder.x) > 0.22) {
+          setCareFormStatus("🟡 Keep your elbow close to your side", "🟡 कोहनी को शरीर के पास रखें", false);
+        } else if (careRepPhase === "curled" && angle > 145) {
+          careRepPhase = "start";
+          countCareRep();
+          if (careRepCount < careRepTarget) {
+            setCareFormStatus("✅ GOOD FORM — full arm-curl cycle counted", "✅ सही मुद्रा — आर्म कर्ल का पूरा चक्र गिना गया", true);
+          }
+        } else if (angle < 75) {
+          careRepPhase = "curled";
+          setCareFormStatus("🟢 GOOD FORM — lower your forearm with control", "🟢 सही मुद्रा — अग्रबाहु को धीरे से नीचे लाएँ", true);
+        } else if (angle > 145) {
+          setCareFormStatus("🟡 Curl your forearm toward your shoulder", "🟡 अग्रबाहु को कंधे की ओर मोड़ें", false);
+        } else {
+          setCareFormStatus("🟢 Move slowly through a comfortable range", "🟢 आरामदायक सीमा में धीरे-धीरे चलें", true);
+        }
+        return;
+      }
+      const kneeSides = [
+        [landmarks[24], landmarks[26], landmarks[28]],
+        [landmarks[23], landmarks[25], landmarks[27]],
+      ];
+      const knee = kneeSides.find((side) => side.every(carePointVisible));
+      if (!knee) {
+        setCareFormStatus("🟡 Keep one hip, knee and ankle visible", "🟡 एक कूल्हा, घुटना और टखना कैमरे में रखें", false);
+        return;
+      }
+      const angle = careJointAngle(...knee);
+      if (careRepPhase === "extended" && angle < 125) {
+        careRepPhase = "start";
+        countCareRep();
+        if (careRepCount < careRepTarget) {
+          setCareFormStatus("✅ GOOD FORM — full knee-extension cycle counted", "✅ सही मुद्रा — घुटना सीधा करने का पूरा चक्र गिना गया", true);
+        }
+      } else if (angle > 155) {
+        careRepPhase = "extended";
+        setCareFormStatus("🟢 GOOD FORM — bend your knee back slowly", "🟢 सही मुद्रा — घुटने को धीरे से वापस मोड़ें", true);
+      } else if (angle < 125) {
+        setCareFormStatus("🟡 Extend your knee within a comfortable range", "🟡 आरामदायक सीमा में घुटना सीधा करें", false);
+      } else {
+        setCareFormStatus("🟢 Move slowly; stop if uncomfortable", "🟢 धीरे चलें; असहजता होने पर रुकें", true);
+      }
+    }
+    function setupCarePose() {
+      carePose = new window.Pose({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
+      });
+      carePose.setOptions({
+        modelComplexity: 0,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        minDetectionConfidence: 0.55,
+        minTrackingConfidence: 0.55,
+      });
+      carePose.onResults((results) => {
+        if (!careTrackingActive || !isCameraTrackingActive) return;
+        drawCareSkeleton(results.poseLandmarks || null);
+        processCarePose(results.poseLandmarks || null);
+      });
+      carePoseReady = true;
     }
     function updateCareMotionMetrics(timestamp) {
       const width = careCameraVideo.videoWidth;
       const height = careCameraVideo.videoHeight;
       if (!width || !height) return;
-      drawCarePostureGuide(width, height);
+      if (!carePoseReady && resizeCareOverlay()) drawCareGuide(width, height);
       careMotionContext.drawImage(careCameraVideo, 0, 0, careMotionCanvas.width, careMotionCanvas.height);
       const rgba = careMotionContext.getImageData(0, 0, careMotionCanvas.width, careMotionCanvas.height).data;
       const luma = new Uint8Array(careMotionCanvas.width * careMotionCanvas.height);
@@ -1370,61 +1814,35 @@
       const symmetryPercent = totalMoving
         ? Math.max(0, 100 - Math.abs(leftPercent - rightPercent) / Math.max(largerSide, 1) * 100)
         : null;
-
       careMovementBar.style.width = `${Math.min(100, movingPercent)}%`;
       careMovementValue.textContent = `${Math.round(movingPercent)}%`;
       careSymmetryBar.style.width = symmetryPercent === null ? "0%" : `${symmetryPercent}%`;
       careSymmetryValue.textContent = symmetryPercent === null ? "—" : `${Math.round(symmetryPercent)}%`;
-      if (moving) {
-        careMovementBadge.textContent = careLanguage() === "hi"
-          ? "🟢 गति दिखी — फ़ॉर्म का विश्लेषण हो रहा है..."
-          : "🟢 Movement Detected — Analyzing Form...";
-        careMovementBadge.className = "absolute left-2 right-2 top-2 rounded-lg bg-emerald-400/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg";
-        careStableSince = null;
-      } else {
-        careMovementBadge.textContent = careLanguage() === "hi"
-          ? "🟡 जाँच के लिए स्थिर रहें"
-          : "🟡 Hold Steady for Check";
-        careMovementBadge.className = "absolute left-2 right-2 top-2 rounded-lg bg-amber-400/95 px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg";
-        if (careStableSince === null) careStableSince = timestamp;
-        if (carePreviousMovement) careRepCount++;
-      }
+      careMovementBadge.textContent = moving
+        ? (careLanguage() === "hi" ? "🟢 गति दिखी — मुद्रा ट्रैक हो रही है..." : "🟢 Movement Detected — Pose Tracking...")
+        : (careLanguage() === "hi" ? "🟡 जाँच के लिए स्थिर रहें" : "🟡 Hold Steady for Check");
+      careMovementBadge.className = `absolute left-2 right-2 top-2 rounded-lg px-3 py-2 text-center text-xs sm:text-sm font-black text-black shadow-lg ${moving ? "bg-emerald-400/95" : "bg-amber-400/95"}`;
+      if (moving) careStableSince = null;
+      else if (careStableSince === null) careStableSince = timestamp;
       const stableSeconds = careStableSince === null ? 0 : Math.floor((timestamp - careStableSince) / 1000);
       careRepStability.textContent = careLanguage() === "hi"
-        ? `अनुमानित मूवमेंट चक्र: ${careRepCount} · स्थिर समय: ${stableSeconds} सेकंड`
-        : `Estimated movement cycles: ${careRepCount} · Steady: ${stableSeconds}s`;
-      carePreviousMovement = moving;
+        ? `स्थिर समय: ${stableSeconds} सेकंड · गति अनुमान: ${Math.round(movingPercent)}%`
+        : `Steady: ${stableSeconds}s · Motion estimate: ${Math.round(movingPercent)}%`;
       carePreviousLuma = luma;
     }
     function speakCareFeedback(data, manualCheck) {
-      if (!("speechSynthesis" in window)) return;
       const feedback = [data.feedback, data.suggested_adjustment].filter(Boolean).join(". ");
       const now = Date.now();
       if (!feedback || (!manualCheck && (feedback === careLastSpokenFeedback || now - careLastSpeechAt < 12000))) return;
-      const language = careLanguage();
-      const utterance = new SpeechSynthesisUtterance(feedback);
-      utterance.lang = language === "hi" ? "hi-IN" : "en-IN";
-      utterance.rate = 0.95;
-      utterance.pitch = 1;
-      const voices = window.speechSynthesis.getVoices();
-      const preferredVoice = language === "hi"
-        ? voices.find((voice) => /Google हिन्दी|Microsoft Swara/i.test(voice.name))
-        : voices.find((voice) => /Microsoft Neerja|Google UK English Female/i.test(voice.name))
-          || voices.find((voice) => /^en-IN/i.test(voice.lang));
-      if (preferredVoice) utterance.voice = preferredVoice;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utterance);
+      speakCareText(feedback);
       careLastSpokenFeedback = feedback;
       careLastSpeechAt = now;
     }
     async function submitCareCameraFrame(manualCheck) {
-      if (careCheckInFlight || !careCameraVideo.videoWidth) return;
+      if (!isCameraTrackingActive || careCheckInFlight || !careCameraVideo.videoWidth) return;
+      const runId = careCameraRunId;
       careCheckInFlight = true;
-      const captureScale = Math.min(
-        1,
-        800 / careCameraVideo.videoWidth,
-        800 / careCameraVideo.videoHeight
-      );
+      const captureScale = Math.min(1, 800 / careCameraVideo.videoWidth, 800 / careCameraVideo.videoHeight);
       careCameraCanvas.width = Math.round(careCameraVideo.videoWidth * captureScale);
       careCameraCanvas.height = Math.round(careCameraVideo.videoHeight * captureScale);
       const captureContext = careCameraCanvas.getContext("2d");
@@ -1441,21 +1859,32 @@
       );
       careCameraResult.classList.add("hidden");
       careCameraCanvas.toBlob(async (blob) => {
+        if (!isCameraTrackingActive || runId !== careCameraRunId) {
+          if (runId === careCameraRunId) careCheckInFlight = false;
+          return;
+        }
         if (!blob) {
           careCheckInFlight = false;
           showCareCameraStatus("Could not prepare the camera frame.", "कैमरा फ़्रेम तैयार नहीं हो सका।", true);
           return;
         }
         const payload = new FormData();
-        payload.append("task_name", document.getElementById("careTaskSelect").value);
+        payload.append("task_name", careTaskSelect.value);
         payload.append("target_lang", careLanguage());
         payload.append("image", blob, "care-task-live-frame.jpg");
+        const controller = new AbortController();
+        cameraAbortController = controller;
         try {
           const response = await fetch({{ url_for("api_camera_check") | tojson }}, {
             method: "POST",
-            body: payload
+            body: payload,
+            signal: controller.signal,
           });
+          if (!isCameraTrackingActive) return;
+          if (runId !== careCameraRunId) return;
           const result = await response.json();
+          if (!isCameraTrackingActive) return;
+          if (runId !== careCameraRunId) return;
           if (!response.ok || result.status !== "success") {
             if (response.status === 401) stopCareCamera();
             throw new Error(result.message || "Could not check this camera frame.");
@@ -1466,25 +1895,36 @@
           careCameraResult.classList.remove("hidden");
           const aiNote = result.data.ai_note || "";
           showCareCameraStatus(
-            result.data.ai_generated
-              ? "Guidance updated. Follow your clinician's instructions."
+            result.data.ai_generated ? "Guidance updated. Follow your clinician's instructions."
               : aiNote ? `Automated guidance unavailable. AI note: ${aiNote}` : "Automated guidance is unavailable. Follow your clinician's instructions.",
-            result.data.ai_generated
-              ? "मार्गदर्शन अपडेट हुआ। अपने चिकित्सक के निर्देशों का पालन करें।"
+            result.data.ai_generated ? "मार्गदर्शन अपडेट हुआ। अपने चिकित्सक के निर्देशों का पालन करें।"
               : aiNote ? `स्वचालित मार्गदर्शन उपलब्ध नहीं है। AI नोट: ${aiNote}` : "स्वचालित मार्गदर्शन उपलब्ध नहीं है। अपने चिकित्सक के निर्देशों का पालन करें।",
             false
           );
           speakCareFeedback(result.data, manualCheck);
         } catch (error) {
+          if (!isCameraTrackingActive || runId !== careCameraRunId || error.name === "AbortError") return;
           showCareCameraStatus(error.message || "Could not check this camera frame.", "कैमरा फ़्रेम की जाँच नहीं हो सकी।", true);
         } finally {
-          careCheckInFlight = false;
+          if (cameraAbortController === controller) cameraAbortController = null;
+          if (runId === careCameraRunId) careCheckInFlight = false;
         }
       }, "image/jpeg", 0.82);
     }
     function careTrackingFrame(timestamp) {
-      if (!careTrackingActive) return;
+      if (!careTrackingActive || !isCameraTrackingActive) return;
       updateCareMotionMetrics(timestamp);
+      if (carePoseReady && !carePoseBusy && timestamp - carePoseLastSent >= 100) {
+        carePoseBusy = true;
+        carePoseLastSent = timestamp;
+        carePose.send({ image: careCameraVideo })
+          .catch((error) => {
+            console.warn("MediaPipe pose frame failed; optical fallback remains active.", error);
+            carePoseReady = false;
+            setCareFormStatus("🟡 Pose model unavailable; motion tracking only, no reps counted", "🟡 मुद्रा मॉडल उपलब्ध नहीं; केवल गति ट्रैकिंग, रेप नहीं गिने जाएँगे", false);
+          })
+          .finally(() => { carePoseBusy = false; });
+      }
       if (!careCheckInFlight && timestamp - careLastAutomaticCheck >= 4000) {
         careLastAutomaticCheck = timestamp;
         submitCareCameraFrame(false);
@@ -1492,23 +1932,36 @@
       careAnimationFrame = requestAnimationFrame(careTrackingFrame);
     }
     function stopCareCamera() {
+      isCameraTrackingActive = false;
       careTrackingActive = false;
+      careCameraRunId += 1;
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        window.setTimeout(() => window.speechSynthesis.cancel(), 100);
+      }
+      if (cameraAbortController) cameraAbortController.abort();
+      cameraAbortController = null;
+      careCheckInFlight = false;
       if (careAnimationFrame) cancelAnimationFrame(careAnimationFrame);
       careAnimationFrame = 0;
       if (careCameraStream) {
         careCameraStream.getTracks().forEach((track) => track.stop());
         careCameraStream = null;
       }
+      if (carePose) {
+        try { carePose.close(); } catch (error) { console.warn("Could not close the pose tracker.", error); }
+        carePose = null;
+      }
+      carePoseReady = false;
       careCameraVideo.srcObject = null;
       careCameraFrame.classList.add("hidden");
       careMovementMetrics.classList.add("hidden");
       captureCareImageBtn.disabled = true;
       startCareCameraBtn.disabled = false;
       startCareCameraBtn.textContent = careLanguage() === "hi"
-        ? "▶️ लाइव मूवमेंट ट्रैकिंग शुरू करें"
-        : "▶️ Start Live Movement Tracking";
+        ? "▶️ लाइव बॉडी ट्रैकिंग शुरू करें"
+        : "▶️ Start Live Body Tracking";
       carePreviousLuma = null;
-      carePreviousMovement = false;
       careStableSince = null;
       careOverlayContext.clearRect(0, 0, careCameraOverlay.width, careCameraOverlay.height);
     }
@@ -1519,29 +1972,60 @@
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        isCameraTrackingActive = false;
         showCareCameraStatus("Camera access is not available in this browser.", "इस ब्राउज़र में कैमरा उपलब्ध नहीं है।", true);
         return;
       }
+      isCameraTrackingActive = true;
+      const runId = ++careCameraRunId;
       startCareCameraBtn.disabled = true;
       try {
-        careCameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        careCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        if (!isCameraTrackingActive || runId !== careCameraRunId) {
+          careCameraStream.getTracks().forEach((track) => track.stop());
+          careCameraStream = null;
+          return;
+        }
         careCameraVideo.srcObject = careCameraStream;
         await careCameraVideo.play();
         careCameraFrame.classList.remove("hidden");
         careMovementMetrics.classList.remove("hidden");
         captureCareImageBtn.disabled = false;
+        resetCareRepCounter();
+        showCareCameraStatus("Loading body-pose tracking. If unavailable, motion-only tracking will be used.", "बॉडी-पोज़ ट्रैकिंग लोड हो रही है। उपलब्ध न होने पर केवल गति ट्रैकिंग चलेगी।", false);
+        const poseLibraryReady = await ensureCarePoseLibrary();
+        if (!isCameraTrackingActive || runId !== careCameraRunId) return;
+        if (poseLibraryReady) {
+          try {
+            setupCarePose();
+          } catch (error) {
+            console.warn("MediaPipe could not initialize; using optical motion fallback.", error);
+            carePoseReady = false;
+          }
+        }
         careTrackingActive = true;
-        carePreviousLuma = null;
-        carePreviousMovement = false;
-        careStableSince = null;
-        careRepCount = 0;
         careLastAutomaticCheck = performance.now();
+        carePreviousLuma = null;
+        careStableSince = null;
         startCareCameraBtn.textContent = careLanguage() === "hi"
-          ? "⏹ लाइव मूवमेंट ट्रैकिंग रोकें"
-          : "⏹ Stop Live Movement Tracking";
+          ? "⏹ लाइव बॉडी ट्रैकिंग रोकें"
+          : "⏹ Stop Live Body Tracking";
         showCareCameraStatus(
-          "Live tracking is on. A frame is sent for analysis every 4 seconds.",
-          "लाइव ट्रैकिंग चालू है। हर 4 सेकंड में एक फ़्रेम विश्लेषण के लिए भेजा जाएगा।",
+          carePoseReady
+            ? "Body tracking is on. Reps are estimates for selected supported movements; a frame is checked every 4 seconds."
+            : "MediaPipe is unavailable. Optical motion remains active, but rep counting is disabled. A frame is checked every 4 seconds.",
+          carePoseReady
+            ? "बॉडी ट्रैकिंग चालू है। रेप केवल चुनी गई गतिविधियों का अनुमान हैं; हर 4 सेकंड में फ़्रेम जाँचा जाएगा।"
+            : "MediaPipe उपलब्ध नहीं है। गति ट्रैकिंग चालू है, लेकिन रेप गिनती बंद है। हर 4 सेकंड में फ़्रेम जाँचा जाएगा।",
+          false
+        );
+        setCareFormStatus(
+          carePoseReady
+            ? "🟡 Stand in view; only complete supported movement cycles count"
+            : "🟡 Optical motion mode — rep counting is disabled",
+          carePoseReady
+            ? "🟡 कैमरे के सामने रहें; केवल पूरे समर्थित मूवमेंट चक्र गिने जाएँगे"
+            : "🟡 ऑप्टिकल मोशन मोड — रेप गिनती बंद है",
           false
         );
         careAnimationFrame = requestAnimationFrame(careTrackingFrame);
@@ -1558,6 +2042,16 @@
         return;
       }
       submitCareCameraFrame(true);
+    });
+    careRepTargetSelect.addEventListener("change", () => {
+      careRepTarget = Number(careRepTargetSelect.value) || 10;
+      resetCareRepCounter();
+    });
+    resetCareRepsBtn.addEventListener("click", resetCareRepCounter);
+    careTaskSelect.addEventListener("change", () => {
+      resetCareRepCounter();
+      invalidateCareGuideRequest();
+      updateCareVideoForTopic(careTaskSelect.value);
     });
     window.addEventListener("pagehide", stopCareCamera);
     }
