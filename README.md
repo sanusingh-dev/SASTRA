@@ -1,149 +1,329 @@
-# MediAI Emergency Pass
+# SASTRA — MediAI Emergency Pass & Zero-Trust Health Vault
 
-**100% AI-Powered Emergency Medical Profile & Zero-Login Crisis Triage System**
+*AI-Powered Golden-Hour Paramedic Triage, Two-Tier QR Access & Biometric-Gated Clinical Vault*
 
-![Python](https://img.shields.io/badge/Python-3.14%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.1.3-000000?style=for-the-badge&logo=flask&logoColor=white)
-![Google GenAI](https://img.shields.io/badge/Google%20GenAI-Gemini%204%20Hydrogen-4285F4?style=for-the-badge&logo=google&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-Emergency%20DB-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-CDN-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-Web%20App-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![Gemini](https://img.shields.io/badge/Google-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![SQLite WAL](https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/wal.html)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-CDN-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Werkzeug Security](https://img.shields.io/badge/Werkzeug-PBKDF2%20Security-2F855A)](https://werkzeug.palletsprojects.com/)
+[![Live on Render](https://img.shields.io/badge/Live%20on%20Render-sastra--xrbc.onrender.com-46E3B7?logo=render&logoColor=white)](https://sastra-xrbc.onrender.com)
 
----
-
-## 1. The Problem & Solution
-
-### The "Golden Hour" Bottleneck
-In road accidents, cardiac events, or sudden medical crises, the first **60 minutes (the Golden Hour)** determine survival—yet first responders routinely hit four critical walls:
-
-- **Locked Phones & Zero Access:** Paramedics cannot unlock a victim's smartphone to check blood group, allergies, or emergency contacts.
-- **Dense Medical Jargon:** Unstructured handwritten prescriptions and discharge summaries take precious minutes to interpret under pressure.
-- **Privacy vs. Speed Trade-off:** Patients hesitate to put full chronic histories and active prescriptions in plain sight on a public card or lock screen.
-- **Language Barriers:** In India and multilingual regions, bystanders and local ambulance staff often struggle with English clinical terminology.
-
-### Our Solution: Two-Tier QR + Gemini AI Triage
-**MediAI Emergency Pass** turns any prescription photo or raw clinical note into a **zero-login, scannable Emergency QR Pass** in seconds:
-
-- **Tier 1 (Instant Public Triage — Zero Login):** Scanning the QR immediately loads a high-contrast Red/Black/White mobile responder screen with Blood Group, Critical Allergies, up to 3 AI-distilled Red-Flag Paramedic Alerts, a spoken **Hindi (`hi-IN`) audio summary**, one-tap ICE calling, and a GPS-attached SOS SMS dispatch.
-- **Tier 2 (Doctor PIN-Protected History):** Sensitive active medications and chronic conditions remain locked behind a configurable Doctor PIN (`pin_code`) until an attending clinician unlocks them.
+> **Built for the golden hour:** get the most important emergency facts in front of responders quickly, while keeping deeper clinical history behind patient and doctor access gates.
 
 ---
 
-## 2. Key AI & Security Features
+## 1. The “Golden Hour” Problem & Our Solution
 
-| Feature | Implementation Details |
-| :--- | :--- |
-| **AI Prescription & Medical Note Extractor** | `extract_medical_data()` in `ai_engine.py` uses `google-genai` (`gemini-4-hydrogen` with automatic transient-load fallback to `gemini-3.5-flash-lite`, superseding legacy `gemini-2.5-flash`) + Pillow (`PIL.Image` + EXIF normalization) to convert prescription photos or raw notes into strict JSON (`full_name`, `blood_group`, `allergies`, `medications`, `conditions`) via `/api/extract`. |
-| **AI Paramedic Red-Flag Triage Generator** | `generate_responder_brief()` synthesizes up to **3 high-priority `critical_alerts`** (e.g., bleeding risks from anticoagulants, anaphylaxis warnings, insulin/hypoglycemia risks) using strict JSON Schema structured outputs. |
-| **Hindi Responder Summary & Voice Reader** | Generates a clear Devanagari `hindi_summary` of blood group, allergies, and critical warnings, paired with a **Web Speech API (`hi-IN`) "Speak Aloud"** button on `responder.html` for hands-free emergency playback. |
-| **Two-Tier Privacy Architecture** | `GET /emergency/<profile_uuid>` exposes only life-critical **Tier 1** data without login. Submitting the **Doctor PIN** via `POST /emergency/<profile_uuid>` unlocks **Tier 2** (`medications` and `conditions`). |
-| **Live QR Scan Audit Log & Family SOS Alert** | Every `GET` scan of `/emergency/<profile_uuid>` logs timestamp, client IP, and device `User-Agent` into SQLite `scan_logs` (visible on `dashboard.html`). Responders can also trigger a **Simulated GPS SOS SMS** (`<= 160`-char AI template + browser Geolocation link). |
+### The problem
+
+In an emergency, a patient may be unable to unlock a phone, explain a complex prescription, locate paper records, or communicate in a responder’s preferred language. At the same time, publishing a complete medical history to anyone who scans a QR code creates a serious privacy risk.
+
+### The solution: three access layers
+
+| Layer | Audience | What it provides |
+|---|---|---|
+| **Zero-Login Responder View** | Paramedics and emergency helpers | QR-linked blood group, allergy warning, AI triage summary, Hindi speech, call actions, and a Tier 2 PIN gate |
+| **Private Patient Health Vault** | The patient | A `MEDI-XXXX` profile, PIN login, reports, PIN rotation, report deletion, and an access log |
+| **Authenticated Doctor Portal** | Registered doctors | Doctor sign-in followed by a patient Health ID and patient PIN or the demo biometric flow |
+
+This is a prototype access model, not a certified clinical identity or authorization system. See [Security, Privacy & Production Readiness](#security-privacy--production-readiness) before using real patient data.
 
 ---
 
-## 3. System Architecture & Tech Stack
+## 2. Core Innovations & Enterprise Security Architecture
 
-### Architecture Diagram
+### Multimodal Gemini AI extraction
+
+The application uses Google’s `gemini-2.5-flash` model through the Google GenAI SDK:
+
+- Prescription images and typed notes can be sent for structured JSON extraction of a name, blood group, allergies, medications, and conditions.
+- Profile data can produce up to three urgent triage alerts, a Devanagari Hindi summary, and an SMS-length emergency message.
+- AI operations have an eight-second future timeout and catch failures. The application supplies a local fallback summary so registration and the emergency view can continue when the model is unavailable.
+- A browser-side Web Speech API reader speaks the Hindi summary with the `hi-IN` locale. Voice availability depends on the device and browser.
+- AI-generated content is advisory and may be incorrect or incomplete. A clinician must verify clinical decisions.
+
+### Two-tier access model
+
+| Tier | Access | Data and controls |
+|---|---|---|
+| **Tier 1 — Emergency QR** | Public to anyone who has the QR URL; no login | Blood group, allergies, triage alerts, Hindi/English summary, emergency-call actions, and a location/SMS handoff simulation |
+| **Tier 2 — Vault and clinical history** | Patient session, doctor session plus patient verification, or responder PIN | Medications, conditions, reports, and patient-specific management controls |
+
+Credential hashes are generated with `werkzeug.security` using **PBKDF2-HMAC-SHA256** for newly created or changed PINs and passwords. Existing Werkzeug hash formats remain verifiable during upgrades. Patient report deletion checks that the report belongs to the Health ID in the current patient session.
+
+The doctor demo account is seeded as `DOC-101` / `doc123`. Doctor registration creates additional `DOC-###` accounts. The animated biometric scanner is a **demo simulation**: it checks whether a platform authenticator is available but does not perform a WebAuthn challenge/response ceremony or server-side biometric verification.
+
+### Privacy audit trail
+
+The application records emergency QR page views, successful Tier 2 PIN unlocks, and successful doctor record access with a timestamp and accessor description. Doctor entries include the registered doctor name and hospital.
+
+These are application-level audit rows—not cryptographically immutable records. Failed login and failed PIN attempts are not comprehensively logged, and a person with direct database or filesystem access can alter the SQLite file.
+
+---
+
+## 3. System Architecture & Data Flow Diagram
+
+### Mermaid flowchart
+
+```mermaid
+graph TD
+    Browser[Patient, Doctor, or Responder Browser]
+    Home[Flask Role Portal]
+    Patient[Patient Vault]
+    Doctor[Authenticated Doctor Portal]
+    Emergency[Public Emergency QR View]
+    API[Medical Extraction API]
+    Gemini[Google Gemini 2.5 Flash]
+    Speech[Browser Web Speech API hi-IN]
+    SQLite[(SQLite emergency.db WAL)]
+    Files[(Local report, upload, and QR files)]
+
+    Browser --> Home
+    Home --> Patient
+    Home --> Doctor
+    Patient -->|Register, login, rotate PIN, manage reports| SQLite
+    Patient -->|Upload report images| Files
+    Patient -->|Prescription image or notes| API
+    API --> Gemini
+    Gemini -->|Structured fields and triage brief| API
+    API --> Patient
+    Patient -->|Create emergency QR URL| Emergency
+    Emergency -->|Read Tier 1 profile| SQLite
+    Emergency -->|QR scan and PIN-unlock audit rows| SQLite
+    Emergency --> Speech
+    Doctor -->|Doctor session + patient PIN or demo biometric flow| SQLite
+    Doctor -->|Successful access audit row| SQLite
+    Doctor -->|Report gallery| Files
+```
+
+### ASCII data flow and database schema
 
 ```text
-+-----------------------------------------------------------------------------+
-|                    1. PASS STUDIO (templates/dashboard.html)                |
-|  [Prescription Photo / Notes] --AJAX POST /api/extract--> Auto-Fill Form    |
-|  [Submit Profile Form]        --POST /------------------> Create Pass & QR  |
-+--------------------------------------+--------------------------------------+
-                                       |
-                                       v
-+-----------------------------------------------------------------------------+
-|                        2. FLASK BACKEND (app.py)                            |
-|  * get_local_ip() via socket -> http://<LAN_IP>:5000/emergency/<uuid>       |
-|  * qrcode[pil] -> saves high-contrast PNG to static/qrcodes/<uuid>.png      |
-|  * SQLite (emergency.db) -> tables: profiles, scan_logs                     |
-+--------------------+---------------------------------+----------------------+
-                     |                                 |
-                     v                                 v
-+-----------------------------------+   +-------------------------------------+
-|   3. AI ENGINE (ai_engine.py)     |   | 4. RESPONDER VIEW (responder.html)  |
-| * google-genai Interactions API   |   | * Zero-login Tier 1 Red/Black/White |
-| * gemini-4-hydrogen (fallback:    |   | * Hindi Summary + SpeechSynthesis   |
-|   gemini-3.5-flash-lite)          |   | * One-Tap Call + GPS SOS SMS        |
-| * Strict JSON Schema Outputs      |   | * Doctor PIN POST -> Tier 2 Unlock  |
-+-----------------------------------+   +-------------------------------------+
+                         +----------------------+
+                         | Flask Role Portal    |
+                         | /                    |
+                         +----------+-----------+
+                                    |
+                +-------------------+-------------------+
+                |                   |                   |
+        +-------v--------+  +-------v--------+  +-------v--------+
+        | Patient Vault  |  | Doctor Portal  |  | Emergency QR   |
+        | /patient       |  | /doctor        |  | /emergency/... |
+        +---+---------+--+  +-------+--------+  +---+---------+--+
+            |         |             |               |         |
+            |         +-- images ---+               |         +--> hi-IN speech,
+            |                                       |              call/SMS handoff
+            +----------------------+----------------+
+                                   |
+                       +-----------v-----------+
+                       | SQLite: emergency.db |
+                       | WAL journaling        |
+                       +-----------------------+
+
+  patients
+  ├─ health_id TEXT PRIMARY KEY
+  ├─ full_name, pin_code (Werkzeug hash), blood_group
+  ├─ allergies, medications, conditions
+  ├─ contact_name, contact_phone
+  └─ critical_alerts, hindi_summary, sos_sms
+
+  medical_reports
+  ├─ id INTEGER PRIMARY KEY AUTOINCREMENT
+  ├─ health_id, report_title, image_path
+  └─ ai_summary, uploaded_at
+
+  doctors
+  ├─ doctor_id TEXT PRIMARY KEY (for example DOC-101)
+  ├─ doctor_name, hospital_name
+  └─ password_hash
+
+  audit_logs
+  ├─ id INTEGER PRIMARY KEY AUTOINCREMENT
+  ├─ health_id, accessor_role
+  └─ accessed_at
 ```
 
-### Tech Stack
+The current schema uses application-level `health_id` relationships; it does not declare SQLite foreign-key constraints.
 
-| Layer | Technology | Role in Application |
-| :--- | :--- | :--- |
-| **Backend Web Framework** | Python `Flask` (`3.1.3`) | Routes (`/`, `/api/extract`, `/emergency/<profile_uuid>`), file uploads, PIN validation, and template rendering |
-| **AI & Vision Engine** | `google-genai` SDK (`gemini-4-hydrogen` + `gemini-3.5-flash-lite` fallback; supersedes `gemini-2.5-flash`) | Multimodal prescription image + clinical text extraction and structured JSON triage brief generation |
-| **Image Processing** | `Pillow` (`PIL.Image`, `ImageOps`) | EXIF orientation correction, RGB conversion, and payload resizing before base64 encoding |
-| **Database** | `SQLite` (`emergency.db`) | Auto-initialized `profiles` and `scan_logs` tables for zero-setup persistence |
-| **QR Code Engine** | `qrcode[pil]` | Generates scannable QR PNG passes embedding the host LAN IP URL |
-| **Frontend UI** | `Tailwind CSS` (CDN) + Vanilla JS | Responsive dark studio dashboard and high-contrast outdoor-readable mobile responder UI |
-| **Browser APIs** | Web Speech API (`hi-IN`) & Geolocation API | Spoken Hindi triage playback and GPS-tagged SOS SMS simulation |
+### Main routes
+
+| Route | Methods | Purpose |
+|---|---|---|
+| `/` | GET | Role-selection landing page |
+| `/patient` | GET, POST | Patient registration, login, and report upload |
+| `/patient/regenerate-pin` | POST | Rotate the active patient’s PIN |
+| `/patient/delete-report/<report_id>` | POST | Delete an owned report image and database row |
+| `/patient/logout` | GET, POST | End the patient vault session |
+| `/doctor` | GET, POST | Doctor registration/login, logout, and verified patient lookup |
+| `/emergency/<health_id>` | GET, POST | Public Tier 1 responder view and Tier 2 PIN unlock |
+| `/api/extract` | POST | Extract structured medical fields from an image or notes |
+| `/admin-view?key=...` | GET | Admin monitor protected by `ADMIN_KEY` |
 
 ---
 
-## 4. Quick Setup & Run Instructions (Windows)
+## 4. Security, Privacy & Production Readiness
 
-### 1. Create and Activate Virtual Environment
+| Threat / data path | Current protection | Important boundary |
+|---|---|---|
+| Public QR disclosure | Tier 1 responder page; Tier 2 fields remain PIN-gated in the interface | The QR URL is public and the four-digit Health ID is not a secret. Do not store sensitive Tier 2 data in public fields. |
+| Patient PIN or doctor password at rest | Werkzeug PBKDF2-HMAC-SHA256 for new/changed credentials; legacy hashes are supported | The SQLite database itself is not encrypted at rest. |
+| PIN reuse after rotation | Patient can replace their PIN; the previous PIN hash is overwritten | Rotation does not invalidate already-active sessions. |
+| Cross-patient report deletion | The route selects and deletes only where both report ID and session Health ID match | Uploaded files are served from Flask’s static tree; a known static URL is not protected by an authenticated media route. |
+| Doctor record access | Doctor ID must be present in the Flask session; patient PIN is checked server-side | The animated biometric path is simulated and client-asserted, not production WebAuthn. |
+| Audit manipulation | Access events are written to `audit_logs` by the application | Logs are not tamper-evident or immutable against direct database access. |
+| Admin access | `ADMIN_KEY` environment variable, with a development fallback | The key is passed as a query parameter; URLs can appear in logs/history. Use a long secret and restrict access at the hosting layer. |
+| Session signing | Flask session uses `FLASK_SECRET_KEY` | The source contains a development fallback. Always set a unique production secret. |
+| AI output and data sharing | Gemini calls are optional; local fallback behavior allows limited offline use | Submitted clinical data is sent to Google’s API when configured. Obtain appropriate consent and review applicable data-handling terms. |
+| Availability and abuse | 24 MiB request upload limit; extension allow-list for images | No comprehensive rate limiting, account lockout, CSRF framework, encrypted media storage, or immutable audit service is configured here. |
+
+**Deployment status:** the hosted Render URL is a hackathon/demo deployment, not a production medical-record service. SQLite WAL improves concurrent local database access; it does not encrypt data or make a Render instance’s filesystem persistent. The app writes `emergency.db` and uploaded report/QR files to local project paths. Configure durable database and private media storage, backups, rate limits, CSRF protection, secure cookie settings, real WebAuthn verification, and applicable healthcare compliance controls before handling real patient data.
+
+---
+
+## 5. Tech Stack Matrix
+
+| Technology | Role | Why it is used |
+|---|---|---|
+| **Python 3.11+** | Application runtime | Readable route and AI-integration code; use Python 3.11 or newer for local and hosted runs. |
+| **Flask** | Web framework | Small route surface for the patient, doctor, responder, admin, and extraction flows. |
+| **Gunicorn** | WSGI server | Production-style process runner for Render; avoids Flask’s built-in development server. |
+| **Google GenAI SDK / Gemini 2.5 Flash** | Vision and structured generation | Handles image-plus-text extraction and the emergency triage brief; fallback data supports missing keys and model failures. |
+| **SQLite with WAL** | Local relational storage | Zero-service database with write-ahead logging for improved read/write concurrency in the demo. |
+| **Werkzeug Security** | Credential hashing | PBKDF2-HMAC-SHA256 hashes are produced for newly set PINs and passwords; verification uses `check_password_hash`. |
+| **Tailwind CSS CDN** | Responsive UI styling | Utility-based layouts without a frontend build step; requires a network connection to load the CDN. |
+| **QRCode + Pillow** | QR and image handling | Generates emergency QR PNGs and opens uploaded images for AI extraction. |
+| **python-dotenv** | Local configuration | Loads local `.env` values for API keys and application secrets. |
+| **Browser Web APIs** | Voice, geolocation, and SMS handoff | Web Speech API (`hi-IN`), browser geolocation, `tel:` links, and native `sms:` links keep emergency actions device-friendly. |
+
+Dependencies are listed in [`requirements.txt`](./requirements.txt). The legacy [`dashboard.html`](./templates/dashboard.html) is retained in the repository but is not connected to a route in the current `app.py`.
+
+---
+
+## 6. Local Setup & Cloud Deployment Guide (Windows & Render)
+
+### Local Windows setup
+
+Open PowerShell in the cloned project directory:
+
 ```powershell
-python -m venv venv
+py -3.11 -m venv venv
 .\venv\Scripts\Activate.ps1
-```
-
-### 2. Install Dependencies
-```powershell
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 3. Configure `.env`
-Ensure a `.env` file exists in the project root with your Gemini API key:
-```env
-GEMINI_API_KEY=your_api_key_here
+Create `.env` and generate strong local secrets:
+
+```powershell
+$flaskSecret = python -c "import secrets; print(secrets.token_hex(32))"
+$adminSecret = python -c "import secrets; print(secrets.token_hex(32))"
+@"
+GEMINI_API_KEY=
+FLASK_SECRET_KEY=$flaskSecret
+ADMIN_KEY=$adminSecret
+"@ | Set-Content -Encoding ascii .env
+notepad .env
 ```
 
-### 4. Start the Application
+Paste a valid Google AI Studio API key after `GEMINI_API_KEY=` and save the file. The API key is optional for local startup; AI features use fallback content when the key is missing or the model call fails. Keep `.env` private and never commit it.
+
+Start the development server:
+
 ```powershell
 python app.py
 ```
-The server starts on `0.0.0.0:5000` (`debug=True`) and initializes `emergency.db` automatically.
 
-- **Local Dashboard:** `http://127.0.0.1:5000`
-- **Live Smartphone QR Testing over Wi-Fi / Hotspot:**
-  1. Connect your laptop and smartphone to the **same Wi-Fi network or mobile hotspot**.
-  2. Check the **"Live Phone QR Host"** badge in the dashboard header (e.g., `http://<local_ip>:5000`).
-  3. Scan any generated QR pass card using your phone's camera — it opens `http://<local_ip>:5000/emergency/<uuid>` directly on your phone (ensure Windows Firewall allows inbound TCP port `5000` if prompted).
+Open `http://127.0.0.1:5000`. To test the QR with a phone, keep the phone and computer on the same network, allow the server through the local firewall, and open the LAN address shown in the page header before scanning the QR. For local biometric-scanner demos, use localhost or HTTPS because browser authenticator APIs require a secure context.
+
+### Render deployment
+
+1. Push the repository to a Git provider and create a **Web Service** in Render using that repository.
+2. Select Python and set the build command to:
+
+   ```text
+   pip install -r requirements.txt
+   ```
+
+3. Set the start command to:
+
+   ```text
+   gunicorn app:app
+   ```
+
+4. Add these environment variables in the Render dashboard:
+
+   | Variable | Value |
+   |---|---|
+   | `GEMINI_API_KEY` | A valid key from Google AI Studio |
+   | `FLASK_SECRET_KEY` | A unique random secret generated locally with `python -c "import secrets; print(secrets.token_hex(32))"` |
+   | `ADMIN_KEY` | A separate long random secret |
+
+5. Deploy and open the service URL. The public demo is [sastra-xrbc.onrender.com](https://sastra-xrbc.onrender.com).
+
+Render’s filesystem may be ephemeral. The current app stores the SQLite database and user-generated files on local paths, so redeploys or instance replacement can lose them. Use a durable database and persistent/private object storage (or explicitly adapt and mount persistent storage paths) before treating a hosted instance as a patient-data system. Do not expose the demo credentials on a real clinical deployment.
 
 ---
 
-## 5. Project Folder Structure
+## 7. Live Hackathon Demo Walkthrough & Test Credentials
+
+### Doctor demo account
+
+| Field | Value |
+|---|---|
+| Doctor ID | `DOC-101` |
+| Password | `doc123` |
+
+The account is inserted when the database is initialized if `DOC-101` does not already exist. On an existing database, an existing account is preserved. These demo credentials are intentionally simple—replace the demo account and secret configuration before any non-demo use.
+
+### Three-minute judge script
+
+| Time | Demo action | What to show |
+|---|---|---|
+| **0:00–0:25** | Open the role portal and switch Dark/Light mode. | The theme selection persists when navigating between the pages. |
+| **0:25–1:00** | Open Patient Vault, register a sample profile, set a PIN, and create its Health ID. | A `MEDI-XXXX` ID is generated; the vault shows its QR and patient-specific management controls. |
+| **1:00–1:35** | Open the QR responder page on a phone or second browser. | Public blood group/allergy/triage summary, English/Hindi view, Hindi speech, emergency call link, and geolocation/SMS handoff. |
+| **1:35–2:00** | Demonstrate Tier 2 lock, then enter the patient PIN. | Medication and condition details remain behind the PIN gate; the successful unlock is added to the audit table. |
+| **2:00–2:35** | Return to the vault, rotate the PIN, and delete a sample uploaded report. | Old PIN no longer verifies, and the patient can remove their own report image and row. |
+| **2:35–3:00** | Open Doctor Portal, sign in as `DOC-101` / `doc123`, enter the Health ID, and verify with the patient PIN (or demonstrate the simulated scanner). | The full clinical view opens and the audit row records doctor name, hospital, verification method, and time. |
+
+AI extraction is optional during the demo. When enabled, upload a prescription image or enter notes and review all extracted values—the model and fallback summaries are not substitutes for clinical review.
+
+---
+
+## 8. Future Roadmap (v2.0)
+
+- **ABDM integration:** connect verified Ayushman Bharat Digital Mission health identifiers and consent-based record exchange.
+- **Hardware NFC wristbands:** add a durable, rapid emergency lookup option alongside printed QR passes.
+- **End-to-end Fernet payload encryption:** encrypt sensitive emergency payloads and private report data, with managed key rotation and recovery.
+- **Offline SMS gateway:** replace the browser handoff simulation with a consent-aware, audited SMS provider that works when data connectivity is unavailable.
+- **Production authorization:** implement server-verified WebAuthn, patient session revocation, rate limiting, CSRF controls, and tamper-evident external audit storage.
+- **Durable storage and operations:** use a managed database, private object storage, backups, retention policies, monitoring, and disaster-recovery tests.
+
+---
+
+## Repository Layout
 
 ```text
-emergency-medical-profile/
-├── ai_engine.py              # Gemini AI extraction & responder brief generator
-├── app.py                    # Flask backend, SQLite init, QR generator & routes
-├── emergency.db              # Auto-generated SQLite database (profiles + scan_logs)
-├── requirements.txt          # Python dependencies
-├── .env                      # Environment config (GEMINI_API_KEY)
-├── .gitignore                # Ignores venv/, .env, __pycache__/, *.db
-├── README.md                 # Project documentation
-├── static/
-│   ├── qrcodes/              # Generated <uuid>.png Emergency QR Pass images
-│   └── uploads/              # Uploaded prescription images for AI OCR
-└── templates/
-    ├── dashboard.html        # AI Auto-Fill, pass creation, QR cards & scan audit log
-    └── responder.html        # High-contrast Red/Black/White zero-login responder UI
+app.py                  Flask routes, SQLite schema, authentication, and uploads
+ai_engine.py            Gemini extraction, triage generation, and fallbacks
+requirements.txt        Python dependencies
+templates/
+  home.html             Role-selection page
+  patient_vault.html    Patient registration, login, records, and audit view
+  doctor.html           Doctor login/registration and clinical portal
+  responder.html        Public emergency QR and Tier 2 PIN view
+  dashboard.html        Legacy template; no current route renders it
+static/
+  theme.css             Shared persisted dark/light theme styling
+  theme.js              Theme and password/PIN visibility controls
+  qrcodes/              Generated emergency QR images
+  reports/              Uploaded medical report images
+  uploads/              Temporary prescription extraction uploads
+emergency.db            SQLite database created at application startup
 ```
 
----
+## License and Clinical Disclaimer
 
-## 6. Hackathon Demo Flow (4-Step Judge Walkthrough)
-
-1. **AI Prescription Extraction (`/`):**
-   Open `http://127.0.0.1:5000`. In **1. Extract From Prescription**, upload a prescription photo or paste clinical notes (e.g., *"Aarav Sharma, Blood Group O+, severe Penicillin allergy, on Warfarin 5mg daily & Metformin 500mg, AFib & Type 2 Diabetes"*), then click **Auto-Fill Profile with Gemini AI**. Watch Gemini populate the form fields in real time via `/api/extract`.
-2. **Generate Pass & AI Triage Brief (`/`):**
-   Add an Emergency Contact Name, Phone, and Doctor Tier-2 PIN (default `1234`), then click **Generate AI Emergency Medical QR Pass**. Gemini generates up to 3 red-flag alerts, a Devanagari Hindi summary, and a 160-character SOS SMS template, while `app.py` saves a phone-scannable QR PNG.
-3. **Zero-Login Responder Scan (`/emergency/<uuid>`):**
-   Scan the QR card with a smartphone on the same Wi-Fi (or click **Open Responder View**). Point out the instant **Tier 1** view: large Blood Group badge, Critical Allergies, AI Paramedic Alerts, **Speak Aloud in Hindi** audio playback, one-tap Call ICE, and **Send SOS SMS** with live/simulated GPS coordinates.
-4. **Tier 2 PIN Unlock & Live Audit Trail:**
-   Enter the Doctor PIN (`1234`) in **Tier 2 Medical Records** and click **Unlock Records** to reveal protected medications and chronic conditions. Return to the dashboard and click **Refresh Logs** to show the timestamped IP and device entry captured in the **Live QR Scan Audit Log**.
+This repository is a hackathon/demo prototype. It is not a medical device, emergency dispatch service, or substitute for professional medical judgment. Validate all AI-generated content, follow local privacy and healthcare regulations, and obtain informed consent before processing real health information.

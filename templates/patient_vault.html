@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Patient Health Vault — MediAI Emergency Pass</title>
+  <title>Patient &amp; Family Portal | SASTRA Health</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark";
+      document.documentElement.lang = localStorage.getItem("app_lang") === "hi" ? "hi" : "en";
+    } catch (_) {
+      document.documentElement.dataset.theme = "dark";
+      document.documentElement.lang = "en";
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}" />
+  <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
   <!-- Header -->
@@ -15,26 +26,25 @@
           +
         </a>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
-            Patient Health Vault
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white" data-en="SASTRA Health" data-hi="SASTRA Health">
+            SASTRA Health
           </h1>
-          <p class="text-xs text-slate-400">
-            Strictly Isolated Personal Records • Gemini AI Prescription &amp; Report Vault
-          </p>
+          <p class="text-xs text-slate-400" data-en="Patient &amp; Family Portal" data-hi="मरीज़ और परिवार पोर्टल">Patient &amp; Family Portal</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div class="flex items-center gap-2 text-xs bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2">
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <code class="text-emerald-300 font-mono font-semibold">http://{{ local_ip }}:5000</code>
+        <div class="language-switcher" role="group" data-en-aria-label="Choose language" data-hi-aria-label="भाषा चुनें">
+          <button class="language-option" type="button" data-lang-choice="en" aria-pressed="true">🌐 English</button>
+          <button class="language-option" type="button" data-lang-choice="hi" aria-pressed="false">🇮🇳 हिंदी</button>
         </div>
-        <a href="{{ url_for('home') }}" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">🌙 Dark</button>
+        <a href="{{ url_for('home') }}" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" data-en="Home" data-hi="मुखपृष्ठ">
           ← Role Portal
         </a>
         {% if patient %}
           <form method="POST" action="{{ url_for('patient_logout') }}" class="inline">
-            <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white transition">
+            <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white transition" data-en="Log out" data-hi="लॉग आउट">
               🔒 Lock &amp; Logout
             </button>
           </form>
@@ -70,15 +80,19 @@
               type="button"
               id="tabRegisterBtn"
               class="vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-red-600 text-white shadow transition"
+              data-en="Create a Health ID"
+              data-hi="हेल्थ ID बनाएँ"
             >
-              Register New Health ID
+              Create a Health ID
             </button>
             <button
               type="button"
               id="tabLoginBtn"
               class="vault-tab px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
+              data-en="Sign in"
+              data-hi="साइन इन"
             >
-              Login to Existing Vault
+              Sign in
             </button>
           </div>
         </div>
@@ -90,25 +104,25 @@
             <div class="space-y-4">
               <div class="flex items-center justify-between">
                 <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400 bg-red-950/60 border border-red-800/60 px-2.5 py-1 rounded-full">
-                  Gemini AI Auto-Fill
+                  <span data-en="Prescription assistance" data-hi="नुस्खे से जानकारी भरें">Prescription assistance</span>
                 </span>
-                <span class="text-xs text-slate-400">Prescription OCR &amp; Notes</span>
+                <span class="text-xs text-slate-400" data-en="Prescription notes" data-hi="नुस्खे की जानकारी">Prescription notes</span>
               </div>
               <div>
-                <h2 class="text-lg font-bold text-white">1. Extract From Prescription</h2>
-                <p class="text-xs text-slate-400 mt-1">
-                  Upload a prescription photo or click a demo preset. Gemini AI extracts details and auto-fills your vault registration.
+                <h2 class="text-lg font-bold text-white" data-en="Scan Prescription to Auto-Fill" data-hi="नुस्खा स्कैन करके जानकारी भरें">Scan Prescription to Auto-Fill</h2>
+                <p class="text-xs text-slate-400 mt-1" data-en="Upload a prescription photo to help fill in your health details. Please review all information before saving." data-hi="स्वास्थ्य जानकारी भरने में मदद के लिए नुस्खे की तस्वीर अपलोड करें। सहेजने से पहले सभी जानकारी जाँच लें।">
+                  Upload a prescription photo to help fill in your health details. Please review all information before saving.
                 </p>
               </div>
 
               <div class="space-y-4">
                 <div>
                   <label for="prescriptionImage" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Prescription / Discharge Summary Image
+                    <span data-en="Prescription or discharge summary image" data-hi="नुस्खे या डिस्चार्ज सारांश की तस्वीर">Prescription or discharge summary image</span>
                   </label>
                   <label for="prescriptionImage" class="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-700 hover:border-red-500/80 rounded-xl p-4 cursor-pointer bg-slate-950/60 transition">
-                    <span class="text-sm font-medium text-slate-200 text-center" id="fileLabel">Click to choose image (PNG, JPG, WEBP)</span>
-                    <span class="text-xs text-slate-500 mt-1">Handwritten or printed prescriptions supported</span>
+                    <span class="text-sm font-medium text-slate-200 text-center" id="fileLabel" data-en="Choose a prescription image (PNG, JPG, WEBP)" data-hi="नुस्खे की तस्वीर चुनें (PNG, JPG, WEBP)">Choose a prescription image (PNG, JPG, WEBP)</span>
+                    <span class="text-xs text-slate-500 mt-1" data-en="Handwritten or printed prescriptions are supported" data-hi="हाथ से लिखे या प्रिंट किए नुस्खे स्वीकार्य हैं">Handwritten or printed prescriptions are supported</span>
                     <input id="prescriptionImage" type="file" accept="image/*" class="hidden" />
                   </label>
 
@@ -116,12 +130,12 @@
                     <div class="flex items-center gap-3 min-w-0">
                       <img id="imagePreviewThumb" src="" alt="Prescription preview" class="w-16 h-16 object-cover rounded-lg border border-slate-700 shrink-0 bg-slate-900" />
                       <div class="min-w-0">
-                        <p class="text-xs font-semibold text-emerald-300">Ready for AI Vision</p>
+                        <p class="text-xs font-semibold text-emerald-300" data-en="Image ready" data-hi="तस्वीर तैयार है">Image ready</p>
                         <p id="imagePreviewName" class="text-[11px] text-slate-400 truncate"></p>
                       </div>
                     </div>
                     <button type="button" id="clearImageBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 shrink-0 transition">
-                      Remove
+                      <span data-en="Remove" data-hi="हटाएँ">Remove</span>
                     </button>
                   </div>
                 </div>
@@ -129,8 +143,8 @@
                 <!-- 1-Click Demo Presets -->
                 <div>
                   <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-semibold text-slate-300">1-Click Demo Presets</span>
-                    <span class="text-[11px] text-slate-500">Quick-fill for live demo</span>
+                    <span class="text-xs font-semibold text-slate-300" data-en="Sample profiles" data-hi="नमूना प्रोफ़ाइल">Sample profiles</span>
+                    <span class="text-[11px] text-slate-500" data-en="Optional examples" data-hi="वैकल्पिक उदाहरण">Optional examples</span>
                   </div>
                   <div class="flex flex-wrap gap-2">
                     <button
@@ -138,31 +152,33 @@
                       data-preset="Patient Aarav Sharma, Blood Group O+, severe anaphylactic allergy to Penicillin and Sulfa drugs. Takes Warfarin 5mg daily and Metoprolol. History of Atrial Fibrillation."
                       class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
                     >
-                      ❤️ Cardiac + Penicillin Risk
+                      <span data-en="❤️ Heart condition &amp; allergy" data-hi="❤️ हृदय समस्या और एलर्जी">❤️ Heart condition &amp; allergy</span>
                     </button>
                     <button
                       type="button"
                       data-preset="Patient Priya Verma, Blood Group B-, allergic to Aspirin. Uses Insulin Glargine and Salbutamol inhaler. Chronic Type 1 Diabetes and severe Asthma."
                       class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
                     >
-                      💉 Type 1 Diabetes + Asthma
+                      <span data-en="💉 Diabetes &amp; asthma" data-hi="💉 मधुमेह और अस्थमा">💉 Diabetes &amp; asthma</span>
                     </button>
                     <button
                       type="button"
                       data-preset="Patient Rohan Singh, Blood Group AB+, extreme allergy to Peanuts and Shellfish, carries EpiPen. No daily medications."
                       class="preset-pill text-xs font-medium px-3 py-1.5 rounded-full bg-slate-950 hover:bg-red-950/60 text-slate-200 border border-slate-700 hover:border-red-500/70 transition cursor-pointer"
                     >
-                      🥜 Peanut Anaphylaxis
+                      <span data-en="🥜 Severe peanut allergy" data-hi="🥜 मूँगफली से गंभीर एलर्जी">🥜 Severe peanut allergy</span>
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label for="rawText" class="block text-xs font-semibold text-slate-300 mb-1.5">Raw Medical Notes</label>
+                  <label for="rawText" class="block text-xs font-semibold text-slate-300 mb-1.5" data-en="Medical notes" data-hi="चिकित्सकीय जानकारी">Medical notes</label>
                   <textarea
                     id="rawText"
                     rows="4"
-                    placeholder="e.g. Patient Aarav Sharma, Blood Group O+, severe penicillin allergy, taking Warfarin 5mg daily..."
+                    placeholder="e.g. Blood group O+, penicillin allergy, taking Warfarin 5mg daily..."
+                    data-en-placeholder="e.g. Blood group O+, penicillin allergy, taking Warfarin 5mg daily..."
+                    data-hi-placeholder="जैसे: रक्त समूह O+, पेनिसिलिन से एलर्जी, रोज़ Warfarin 5mg लेते हैं..."
                     class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition-colors duration-300"
                   ></textarea>
                 </div>
@@ -176,7 +192,7 @@
                 class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-sm shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <span id="extractSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <span id="extractBtnText">Auto-Fill Profile with Gemini AI</span>
+                <span id="extractBtnText" data-en="Fill details from prescription" data-hi="नुस्खे से जानकारी भरें">Fill details from prescription</span>
               </button>
               <div id="extractStatus" class="hidden text-xs rounded-xl px-3 py-2.5 border"></div>
             </div>
@@ -185,9 +201,9 @@
           <!-- Registration Form -->
           <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
             <div class="mb-5">
-              <h2 class="text-lg font-bold text-white">2. Register Your Private Vault &amp; Health ID</h2>
-              <p class="text-xs text-slate-400 mt-1">
-                Creates an isolated <code class="text-emerald-300">MEDI-XXXX</code> ID, AI responder brief, and scannable emergency QR pass.
+              <h2 class="text-lg font-bold text-white" data-en="Create your Health ID" data-hi="अपनी हेल्थ ID बनाएँ">Create your Health ID</h2>
+              <p class="text-xs text-slate-400 mt-1" data-en="Your Health ID lets you manage your medical details and Emergency QR Card." data-hi="आपकी हेल्थ ID से आप अपनी स्वास्थ्य जानकारी और आपातकालीन QR कार्ड प्रबंधित कर सकते हैं।">
+                Your Health ID lets you manage your medical details and Emergency QR Card.
               </p>
             </div>
 
@@ -195,19 +211,21 @@
               <input type="hidden" name="action" value="register" />
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label for="full_name" class="block text-xs font-semibold text-slate-300 mb-1">Full Name *</label>
+                  <label for="full_name" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Full name *" data-hi="पूरा नाम *">Full name *</label>
                   <input
                     id="full_name"
                     name="full_name"
                     type="text"
                     required
                     placeholder="e.g. Aarav Sharma"
+                    data-en-placeholder="e.g. Aarav Sharma"
+                    data-hi-placeholder="जैसे: आरव शर्मा"
                     class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
                   />
                 </div>
 
                 <div>
-                  <label for="blood_group" class="block text-xs font-semibold text-slate-300 mb-1">Blood Group *</label>
+                  <label for="blood_group" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Blood group *" data-hi="रक्त समूह *">Blood group *</label>
                   <input
                     id="blood_group"
                     name="blood_group"
@@ -215,6 +233,8 @@
                     list="blood-group-options"
                     required
                     placeholder="e.g. O+"
+                    data-en-placeholder="e.g. O+"
+                    data-hi-placeholder="जैसे: O+"
                     class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white uppercase transition-all duration-300"
                   />
                   <datalist id="blood-group-options">
@@ -238,39 +258,45 @@
 
               <div>
                 <label for="allergies" class="block text-xs font-semibold text-slate-300 mb-1">
-                  Critical Allergies <span class="text-red-400">(Tier 1 — Public on Emergency QR)</span>
+                  <span data-en="Allergies (Shown on Emergency Scan)" data-hi="एलर्जी (आपातकालीन स्कैन पर दिखाई जाएगी)">Allergies (Shown on Emergency Scan)</span>
                 </label>
                 <input
                   id="allergies"
                   name="allergies"
                   type="text"
                   placeholder="e.g. Penicillin (Anaphylaxis), Sulfa drugs"
+                  data-en-placeholder="e.g. Penicillin (Anaphylaxis), Sulfa drugs"
+                  data-hi-placeholder="जैसे: पेनिसिलिन (गंभीर एलर्जी), सल्फा दवाएँ"
                   class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
                 />
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label for="medications" class="block text-xs font-semibold text-slate-300 mb-1">
-                    Current Medications <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+                  <label for="medications" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Current Medicines" data-hi="वर्तमान दवाएँ">
+                    Current Medicines
                   </label>
                   <textarea
                     id="medications"
                     name="medications"
                     rows="3"
                     placeholder="e.g. Warfarin 5mg OD, Metoprolol"
+                    data-en-placeholder="e.g. Warfarin 5mg daily, Metoprolol"
+                    data-hi-placeholder="जैसे: Warfarin 5mg रोज़, Metoprolol"
                     class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
                   ></textarea>
                 </div>
                 <div>
-                  <label for="conditions" class="block text-xs font-semibold text-slate-300 mb-1">
-                    Chronic Conditions <span class="text-slate-400">(Tier 2 — PIN Protected)</span>
+                  <label for="conditions" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Medical Conditions" data-hi="स्वास्थ्य समस्याएँ">
+                    Medical Conditions
                   </label>
                   <textarea
                     id="conditions"
                     name="conditions"
                     rows="3"
                     placeholder="e.g. Atrial Fibrillation, Type 2 Diabetes"
+                    data-en-placeholder="e.g. Atrial Fibrillation, Type 2 Diabetes"
+                    data-hi-placeholder="जैसे: एट्रियल फिब्रिलेशन, टाइप 2 मधुमेह"
                     class="auto-fill-field w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white transition-all duration-300"
                   ></textarea>
                 </div>
@@ -278,21 +304,27 @@
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label for="contact_name" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Contact Name</label>
-                  <input id="contact_name" name="contact_name" type="text" placeholder="e.g. Priya Sharma" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                  <label for="contact_name" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Emergency contact name" data-hi="आपातकालीन संपर्क का नाम">Emergency contact name</label>
+                  <input id="contact_name" name="contact_name" type="text" placeholder="e.g. Priya Sharma" data-en-placeholder="e.g. Priya Sharma" data-hi-placeholder="जैसे: प्रिया शर्मा" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
                 <div>
-                  <label for="contact_phone" class="block text-xs font-semibold text-slate-300 mb-1">Emergency Phone</label>
-                  <input id="contact_phone" name="contact_phone" type="tel" placeholder="e.g. +919876543210" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+                  <label for="contact_phone" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Emergency phone" data-hi="आपातकालीन फ़ोन नंबर">Emergency phone</label>
+                  <input id="contact_phone" name="contact_phone" type="tel" placeholder="e.g. +919876543210" data-en-placeholder="e.g. +919876543210" data-hi-placeholder="जैसे: +919876543210" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
                 </div>
                 <div>
-                  <label for="pin_code" class="block text-xs font-semibold text-slate-300 mb-1">Vault &amp; Doctor PIN *</label>
-                  <input id="pin_code" name="pin_code" type="text" inputmode="numeric" required maxlength="8" value="1234" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 text-sm text-white font-mono" />
+                  <label for="pin_code" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Choose a PIN *" data-hi="PIN चुनें *">Choose a PIN *</label>
+                  <div class="relative">
+                    <input id="pin_code" name="pin_code" type="password" inputmode="numeric" required maxlength="8" value="1234" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-red-500 focus:outline-none px-3.5 py-2.5 pr-12 text-sm text-white font-mono" />
+                    <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-red-500 rounded-r-xl" type="button" aria-label="Show PIN" aria-pressed="false">
+                      <svg class="password-eye-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                      <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17 17 0 0 1-3.1 3.7M6.2 6.2C3.7 7.8 2.25 12 2.25 12s3.5 6 9.75 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                    </button>
+                  </div>
                 </div>
               </div>
 
               <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-bold text-sm transition shadow-lg">
-                Generate Unique Health ID &amp; Open My Vault
+                <span data-en="Create my Health ID" data-hi="मेरी हेल्थ ID बनाएँ">Create my Health ID</span>
               </button>
             </form>
           </div>
@@ -302,11 +334,11 @@
         <div id="loginPanel" class="hidden max-w-lg mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div class="text-center space-y-1.5">
             <span class="inline-block text-xs font-bold uppercase tracking-widest text-emerald-400 bg-emerald-950/60 border border-emerald-700/60 px-3 py-1 rounded-full">
-              Private Vault Access
+              <span data-en="Patient sign-in" data-hi="मरीज़ साइन इन">Patient sign-in</span>
             </span>
-            <h2 class="text-xl font-bold text-white">Unlock Your Patient Vault</h2>
-            <p class="text-xs text-slate-400">
-              Enter your Unique Health ID (<code class="text-slate-200">MEDI-XXXX</code>) and unlock with your PIN or Thumbprint.
+            <h2 class="text-xl font-bold text-white" data-en="Sign in to your Health ID" data-hi="अपनी हेल्थ ID में साइन इन करें">Sign in to your Health ID</h2>
+            <p class="text-xs text-slate-400" data-en="Enter your Health ID and PIN to view your medical records." data-hi="अपने स्वास्थ्य रिकॉर्ड देखने के लिए हेल्थ ID और PIN दर्ज करें।">
+              Enter your Health ID and PIN to view your medical records.
             </p>
           </div>
 
@@ -315,39 +347,49 @@
             <input type="hidden" id="loginBiometricFlag" name="biometric_verified" value="0" />
 
             <div>
-              <label for="loginHealthId" class="block text-xs font-semibold text-slate-300 mb-1">Unique Health ID *</label>
+              <label for="loginHealthId" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Health ID *" data-hi="हेल्थ ID *">Health ID *</label>
               <input
                 id="loginHealthId"
                 name="health_id"
                 type="text"
                 required
                 placeholder="e.g. MEDI-4829"
+                data-en-placeholder="e.g. MEDI-4829"
+                data-hi-placeholder="जैसे: MEDI-4829"
                 class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-4 py-3 text-base font-mono uppercase text-white"
               />
             </div>
 
             <div>
-              <label for="loginPin" class="block text-xs font-semibold text-slate-300 mb-1">Vault PIN Code</label>
-              <input
-                id="loginPin"
-                name="pin_code"
-                type="password"
-                inputmode="numeric"
-                placeholder="Enter PIN (or use Biometric below)"
-                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-4 py-3 text-base font-mono text-white"
-              />
+              <label for="loginPin" class="block text-xs font-semibold text-slate-300 mb-1" data-en="PIN" data-hi="PIN">PIN</label>
+              <div class="relative">
+                <input
+                  id="loginPin"
+                  name="pin_code"
+                  type="password"
+                  inputmode="numeric"
+                  placeholder="Enter PIN"
+                  data-en-placeholder="Enter PIN"
+                  data-hi-placeholder="PIN दर्ज करें"
+                  class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-4 py-3 pr-12 text-base font-mono text-white"
+                />
+                <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-r-xl" type="button" aria-label="Show PIN" aria-pressed="false">
+                  <svg class="password-eye-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                  <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17 17 0 0 1-3.1 3.7M6.2 6.2C3.7 7.8 2.25 12 2.25 12s3.5 6 9.75 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               class="w-full py-3 px-4 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-bold text-sm transition"
             >
-              Unlock Vault with PIN
+              <span data-en="Sign in with PIN" data-hi="PIN से साइन इन करें">Sign in with PIN</span>
             </button>
 
             <div class="relative flex py-1 items-center">
               <div class="flex-grow border-t border-slate-800"></div>
-              <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-500">Or Biometric</span>
+              <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-500" data-en="Or use device verification" data-hi="या डिवाइस से पुष्टि करें">Or use device verification</span>
               <div class="flex-grow border-t border-slate-800"></div>
             </div>
 
@@ -357,7 +399,7 @@
               class="w-full py-3.5 px-4 rounded-xl bg-slate-950 hover:bg-emerald-950/50 border-2 border-emerald-600/70 text-emerald-300 font-bold text-sm transition flex items-center justify-center gap-2.5"
             >
               <span class="text-xl" id="patientBioIcon">☝️</span>
-              <span id="patientBioLabel">Unlock with Biometric Thumbprint</span>
+              <span id="patientBioLabel" data-en="Continue with device verification" data-hi="डिवाइस से पुष्टि करके आगे बढ़ें">Continue with device verification</span>
             </button>
             <p id="patientBioStatus" class="hidden text-center text-xs text-emerald-300 font-medium"></p>
           </form>
@@ -374,24 +416,23 @@
             </span>
             <button
               type="button"
-              onclick="navigator.clipboard.writeText('{{ patient.health_id }}'); this.textContent='Copied ✓'; setTimeout(()=>this.textContent='Copy ID', 1500)"
+              onclick="navigator.clipboard.writeText('{{ patient.health_id }}'); const label=this.querySelector('[data-en]'); label.textContent=window.getAppLanguage && window.getAppLanguage()==='hi' ? 'कॉपी हो गया ✓' : 'Copied ✓'; setTimeout(()=>label.textContent=window.getAppLanguage && window.getAppLanguage()==='hi' ? 'हेल्थ ID कॉपी करें' : 'Copy Health ID', 1500)"
               class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
             >
-              Copy ID
+              <span data-en="Copy Health ID" data-hi="हेल्थ ID कॉपी करें">Copy Health ID</span>
             </button>
-            <span class="text-xs text-slate-400">Private Isolated Session</span>
+            <span class="text-xs text-slate-400" data-en="Your personal health profile" data-hi="आपकी निजी स्वास्थ्य प्रोफ़ाइल">Your personal health profile</span>
           </div>
           <h2 class="text-2xl sm:text-3xl font-black text-white">{{ patient.full_name }}</h2>
           <p class="text-xs text-slate-300">
-            ICE Contact: <strong class="text-white">{{ patient.contact_name or "Not set" }}</strong>
+            <span data-en="Emergency contact:" data-hi="आपातकालीन संपर्क:">Emergency contact:</span> <strong class="text-white">{{ patient.contact_name or "Not set" }}</strong>
             {% if patient.contact_phone %} ({{ patient.contact_phone }}){% endif %}
-            • Tier-2 / Vault PIN: <code class="text-amber-300 font-mono">{{ patient.pin_code }}</code>
           </p>
         </div>
 
         <div class="flex items-center gap-4">
           <div class="bg-red-600 text-white px-5 py-3 rounded-2xl text-center shadow-lg">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-red-100">Blood Group</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-red-100" data-en="Blood group" data-hi="रक्त समूह">Blood group</div>
             <div class="text-3xl font-black leading-none mt-0.5">{{ patient.blood_group }}</div>
           </div>
           <img
@@ -402,30 +443,44 @@
         </div>
       </section>
 
+      <form method="POST" action="{{ url_for('regenerate_patient_pin') }}" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1">
+          <label for="newPatientPin" class="block text-xs font-semibold text-slate-300 mb-1.5" data-en="New PIN" data-hi="नया PIN">New PIN</label>
+          <div class="relative">
+            <input id="newPatientPin" name="pin_code" type="password" inputmode="numeric" autocomplete="new-password" required maxlength="8" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none px-3.5 py-2.5 pr-12 text-sm text-white font-mono" />
+            <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-r-xl" type="button" aria-label="Show PIN" aria-pressed="false">
+              <svg class="password-eye-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17 17 0 0 1-3.1 3.7M6.2 6.2C3.7 7.8 2.25 12 2.25 12s3.5 6 9.75 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition" data-en="Change PIN" data-hi="PIN बदलें">Change PIN</button>
+      </form>
+
       <!-- Patient Summary + Emergency QR Card -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Clinical Profile & AI Brief -->
         <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-lg">
-          <h3 class="text-base font-bold text-white">Your Stored Emergency Profile &amp; AI Triage Brief</h3>
+          <h3 class="text-base font-bold text-white" data-en="Your emergency health profile" data-hi="आपकी आपातकालीन स्वास्थ्य प्रोफ़ाइल">Your emergency health profile</h3>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div class="bg-slate-950 border border-red-800/50 rounded-xl p-3.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-red-400 mb-1">Allergies (Tier 1)</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-red-400 mb-1" data-en="Allergies" data-hi="एलर्जी">Allergies</div>
               <p class="text-sm font-semibold text-white">{{ patient.allergies }}</p>
             </div>
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Chronic Conditions (Tier 2)</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1" data-en="Medical conditions" data-hi="स्वास्थ्य समस्याएँ">Medical conditions</div>
               <p class="text-sm font-semibold text-white">{{ patient.conditions }}</p>
             </div>
             <div class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-xl p-3.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Active Medications (Tier 2)</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1" data-en="Current medicines" data-hi="वर्तमान दवाएँ">Current medicines</div>
               <p class="text-sm font-semibold text-white">{{ patient.medications }}</p>
             </div>
           </div>
 
           {% if patient.alerts_list %}
             <div class="space-y-1.5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">AI Paramedic Red-Flag Alerts</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400" data-en="Important health alerts" data-hi="महत्वपूर्ण स्वास्थ्य चेतावनी">Important health alerts</div>
               <ul class="space-y-1.5">
                 {% for alert in patient.alerts_list %}
                   <li class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
@@ -437,7 +492,7 @@
           {% endif %}
 
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Hindi Responder Summary</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1" data-en="Hindi health summary" data-hi="हिंदी स्वास्थ्य सारांश">Hindi health summary</div>
             <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">{{ patient.hindi_summary }}</p>
           </div>
         </div>
@@ -445,9 +500,9 @@
         <!-- QR Pass & Lock-Screen Wallpaper Card -->
         <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-lg">
           <div class="space-y-3 text-center">
-            <h3 class="text-base font-bold text-white">Emergency QR Pass ({{ patient.health_id }})</h3>
-            <p class="text-xs text-slate-400">
-              Anyone scanning this QR sees Tier 1 alerts immediately. Full history stays locked in your vault &amp; Doctor Portal.
+            <h3 class="text-base font-bold text-white"><span data-en="Emergency QR Card" data-hi="आपातकालीन QR कार्ड">Emergency QR Card</span> ({{ patient.health_id }})</h3>
+            <p class="text-xs text-slate-400" data-en="A scan shows essential emergency details. Your full medical history stays private." data-hi="स्कैन से आपातकालीन ज़रूरी जानकारी दिखाई जाती है। आपका पूरा स्वास्थ्य इतिहास निजी रहता है।">
+              A scan shows essential emergency details. Your full medical history stays private.
             </p>
             <div class="inline-block bg-white p-3 rounded-2xl shadow-lg">
               <img
@@ -468,14 +523,14 @@
                 target="_blank"
                 class="text-center py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-xs transition"
               >
-                Open Responder View
+                <span data-en="Preview emergency view" data-hi="आपातकालीन दृश्य देखें">Preview emergency view</span>
               </a>
               <a
                 href="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
                 download="emergency-qr-{{ patient.health_id }}.png"
                 class="text-center py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition"
               >
-                Download QR PNG
+                <span data-en="Download QR image" data-hi="QR तस्वीर डाउनलोड करें">Download QR image</span>
               </a>
             </div>
             <button
@@ -488,7 +543,7 @@
               data-contact="{{ patient.contact_name or '' }}{% if patient.contact_phone %} ({{ patient.contact_phone }}){% endif %}"
               data-qr="{{ url_for('static', filename='qrcodes/' + patient.health_id + '.png') }}"
             >
-              📱 Download Lock-Screen Card
+              <span data-en="📱 Download Emergency Card" data-hi="📱 आपातकालीन कार्ड डाउनलोड करें">📱 Download Emergency Card</span>
             </button>
           </div>
         </div>
@@ -498,13 +553,13 @@
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 class="text-lg font-bold text-white">Medical Reports Vault (Picture Format)</h3>
-            <p class="text-xs text-slate-400">
-              Upload one or multiple report images (Blood Tests, X-Rays, Prescriptions). Gemini AI automatically generates a clinical summary for each picture.
+            <h3 class="text-lg font-bold text-white" data-en="Medical reports" data-hi="स्वास्थ्य रिपोर्ट">Medical reports</h3>
+            <p class="text-xs text-slate-400" data-en="Upload photos of lab results, scans, or prescriptions to keep them with your health profile." data-hi="लैब परिणाम, स्कैन या नुस्खों की तस्वीरें अपलोड करके उन्हें अपनी स्वास्थ्य प्रोफ़ाइल के साथ रखें।">
+              Upload photos of lab results, scans, or prescriptions to keep them with your health profile.
             </p>
           </div>
           <span class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-800 text-slate-300 self-start sm:self-auto">
-            {{ reports|length }} Stored Report(s)
+          {{ reports|length }} <span data-en="saved report(s)" data-hi="सहेजी गई रिपोर्ट">saved report(s)</span>
           </span>
         </div>
 
@@ -512,7 +567,7 @@
           <input type="hidden" name="action" value="upload_report" />
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <div class="md:col-span-4">
-              <label for="report_title" class="block text-xs font-semibold text-slate-300 mb-1.5">Report Title *</label>
+              <label for="report_title" class="block text-xs font-semibold text-slate-300 mb-1.5" data-en="Report title *" data-hi="रिपोर्ट का शीर्षक *">Report title *</label>
               <input
                 id="report_title"
                 name="report_title"
@@ -524,7 +579,7 @@
             </div>
 
             <div class="md:col-span-5">
-              <label for="report_images" class="block text-xs font-semibold text-slate-300 mb-1.5">Select Medical Report Images (JPG/PNG, multiple allowed) *</label>
+              <label for="report_images" class="block text-xs font-semibold text-slate-300 mb-1.5" data-en="Choose report images (JPG/PNG; multiple allowed) *" data-hi="रिपोर्ट की तस्वीरें चुनें (JPG/PNG; एक से अधिक चुन सकते हैं) *">Choose report images (JPG/PNG; multiple allowed) *</label>
               <input
                 id="report_images"
                 name="report_images"
@@ -543,7 +598,7 @@
                 class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition flex items-center justify-center gap-2"
               >
                 <span id="uploadSpinner" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <span id="uploadBtnText">Upload &amp; AI Summarize</span>
+                <span id="uploadBtnText" data-en="Upload reports" data-hi="रिपोर्ट अपलोड करें">Upload reports</span>
               </button>
             </div>
           </div>
@@ -570,7 +625,7 @@
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span class="absolute bottom-2 right-2 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/75 text-white">
-                      🔍 Zoom
+                      <span data-en="🔍 View report" data-hi="🔍 रिपोर्ट देखें">🔍 View report</span>
                     </span>
                   </button>
                   <div class="p-4 space-y-2">
@@ -578,16 +633,19 @@
                       <h4 class="text-sm font-bold text-white">{{ rep.report_title }}</h4>
                       <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ rep.uploaded_at }}</span>
                     </div>
-                    <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Gemini AI Summary</div>
+                    <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold" data-en="Report summary" data-hi="रिपोर्ट का सारांश">Report summary</div>
                     <p class="text-xs text-slate-300 leading-relaxed">{{ rep.ai_summary }}</p>
                   </div>
                 </div>
+                <form method="POST" action="{{ url_for('delete_patient_report', report_id=rep.id) }}" class="p-3 pt-0" onsubmit="return confirm(window.getAppLanguage && window.getAppLanguage() === 'hi' ? 'यह रिपोर्ट हटाएँ?' : 'Delete this report?');">
+                  <button type="submit" class="w-full py-2 rounded-lg bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 text-xs font-semibold" data-en="Delete report" data-hi="रिपोर्ट हटाएँ">Delete report</button>
+                </form>
               </article>
             {% endfor %}
           </div>
         {% else %}
           <div class="border border-dashed border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
-            No medical report images uploaded yet. Upload your lab results, scans, or prescriptions above.
+            <span data-en="No medical reports uploaded yet. Add lab results, scans, or prescriptions above." data-hi="अभी तक कोई स्वास्थ्य रिपोर्ट अपलोड नहीं हुई है। ऊपर लैब परिणाम, स्कैन या नुस्खे जोड़ें।">No medical reports uploaded yet. Add lab results, scans, or prescriptions above.</span>
           </div>
         {% endif %}
       </section>
@@ -596,15 +654,15 @@
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 class="text-lg font-bold text-white">Privacy Audit Log ({{ patient.health_id }})</h3>
-            <p class="text-xs text-slate-400">Live immutable record of every Doctor Portal verification and Emergency QR scan for your Health ID.</p>
+            <h3 class="text-lg font-bold text-white"><span data-en="Access history" data-hi="पहुँच का इतिहास">Access history</span> ({{ patient.health_id }})</h3>
+            <p class="text-xs text-slate-400" data-en="See when your records were viewed by a doctor or through an Emergency QR scan." data-hi="देखें कि डॉक्टर ने या आपातकालीन QR स्कैन से आपके रिकॉर्ड कब देखे।">See when your records were viewed by a doctor or through an Emergency QR scan.</p>
           </div>
           <button
             type="button"
             onclick="window.location.reload()"
             class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
           >
-            ↻ Refresh Audit Log
+            <span data-en="↻ Refresh access history" data-hi="↻ पहुँच का इतिहास रीफ़्रेश करें">↻ Refresh access history</span>
           </button>
         </div>
 
@@ -613,9 +671,9 @@
             <table class="w-full text-left text-xs border-collapse">
               <thead>
                 <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider">
-                  <th class="py-2.5 pr-4">Timestamp</th>
-                  <th class="py-2.5 pr-4">Health ID</th>
-                  <th class="py-2.5">Accessor Role</th>
+                  <th class="py-2.5 pr-4" data-en="Date and time" data-hi="तारीख और समय">Date and time</th>
+                  <th class="py-2.5 pr-4" data-en="Health ID" data-hi="हेल्थ ID">Health ID</th>
+                  <th class="py-2.5" data-en="Accessed by" data-hi="पहुँच करने वाला">Accessed by</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/80">
@@ -640,7 +698,7 @@
             </table>
           </div>
         {% else %}
-          <p class="text-xs text-slate-500">No accesses logged yet. Doctor views and Emergency QR scans will appear here automatically.</p>
+          <p class="text-xs text-slate-500" data-en="No access history yet. Doctor views and Emergency QR scans will appear here." data-hi="अभी तक पहुँच का कोई इतिहास नहीं है। डॉक्टर के दृश्य और आपातकालीन QR स्कैन यहाँ दिखाई देंगे।">No access history yet. Doctor views and Emergency QR scans will appear here.</p>
         {% endif %}
       </section>
     {% endif %}
@@ -660,7 +718,7 @@
         <img id="zoomImg" src="" alt="Report Preview" class="max-w-full max-h-[60vh] object-contain rounded-lg" />
       </div>
       <div class="p-4 border-t border-slate-800 bg-slate-950">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Gemini AI Summary</div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1" data-en="Report summary" data-hi="रिपोर्ट का सारांश">Report summary</div>
         <p id="zoomSummary" class="text-xs text-slate-200 leading-relaxed"></p>
       </div>
     </div>
@@ -691,7 +749,7 @@
       tabLoginBtn.addEventListener("click", () => switchAuthTab("login"));
     }
 
-    // Patient Biometric Thumbprint Login (WebAuthn check + Smooth Demo Scanner)
+    // Demo identity verification flow.
     const patientBioBtn = document.getElementById("patientBiometricBtn");
     if (patientBioBtn) {
       patientBioBtn.addEventListener("click", async () => {
@@ -702,7 +760,9 @@
         const loginForm = document.getElementById("patientLoginForm");
 
         if (!healthIdInput.value.trim()) {
-          bioStatus.textContent = "Please enter your Health ID (e.g., MEDI-4829) first.";
+          bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "पहले अपनी हेल्थ ID दर्ज करें (जैसे: MEDI-4829)।"
+            : "Please enter your Health ID (e.g., MEDI-4829) first.";
           bioStatus.className = "text-center text-xs text-red-400 font-medium";
           bioStatus.classList.remove("hidden");
           healthIdInput.focus();
@@ -710,9 +770,13 @@
         }
 
         patientBioBtn.disabled = true;
-        bioLabel.textContent = "Scanning Thumbprint Sensor...";
+        bioLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? "डेमो पुष्टि जारी है..."
+          : "Completing demo verification...";
         bioStatus.className = "text-center text-xs text-emerald-300 font-medium";
-        bioStatus.textContent = "Checking platform biometric authenticator...";
+        bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? "डिवाइस पुष्टि विकल्प जाँचा जा रहा है..."
+          : "Checking available device verification...";
         bioStatus.classList.remove("hidden");
 
         try {
@@ -723,8 +787,12 @@
 
         setTimeout(() => {
           bioFlag.value = "1";
-          bioLabel.textContent = "Biometric Verified ✓ Unlocking...";
-          bioStatus.textContent = "Thumbprint verified. Unlocking your isolated vault...";
+          bioLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "डेमो पुष्टि पूरी ✓"
+            : "Demo verification complete ✓";
+          bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "डेमो पुष्टि पूरी हुई। आपका स्वास्थ्य रिकॉर्ड खोला जा रहा है..."
+            : "Demo verification complete. Opening your health records...";
           loginForm.submit();
         }, 1100);
       });
@@ -752,7 +820,9 @@
         if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
         currentPreviewUrl = null;
         fileInput.value = "";
-        fileLabel.textContent = "Click to choose image (PNG, JPG, WEBP)";
+        fileLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? "नुस्खे की तस्वीर चुनें (PNG, JPG, WEBP)"
+          : "Choose a prescription image (PNG, JPG, WEBP)";
         imagePreviewThumb.src = "";
         imagePreviewName.textContent = "";
         imagePreviewWrap.classList.add("hidden");
@@ -763,7 +833,9 @@
           const file = fileInput.files[0];
           if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
           currentPreviewUrl = URL.createObjectURL(file);
-          fileLabel.textContent = `Selected: ${file.name}`;
+          fileLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? `चयनित: ${file.name}`
+            : `Selected: ${file.name}`;
           imagePreviewThumb.src = currentPreviewUrl;
           imagePreviewName.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
           imagePreviewWrap.classList.remove("hidden");
@@ -819,7 +891,9 @@
         const hasFile = fileInput.files && fileInput.files.length > 0;
         const rawText = rawTextInput.value.trim();
         if (!hasFile && !rawText) {
-          showExtractStatus("Please select a prescription image, pick a demo preset, or paste medical notes first.", true);
+          showExtractStatus(window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "पहले नुस्खे की तस्वीर चुनें, नमूना प्रोफ़ाइल चुनें, या चिकित्सकीय जानकारी लिखें।"
+            : "Please choose a prescription image, sample profile, or enter medical notes first.", true);
           return;
         }
 
@@ -829,7 +903,9 @@
 
         extractBtn.disabled = true;
         extractSpinner.classList.remove("hidden");
-        extractBtnText.textContent = "Analyzing with Gemini AI...";
+        extractBtnText.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+          ? "नुस्खे की जानकारी पढ़ी जा रही है..."
+          : "Reading prescription details...";
         extractStatus.classList.add("hidden");
 
         try {
@@ -848,13 +924,17 @@
             }
           });
           syncBloodPills(bloodInput.value);
-          showExtractStatus("Medical data extracted and auto-filled! Review fields and generate your Health ID.");
+          showExtractStatus(window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "जानकारी भर दी गई है। कृपया जाँचें और फिर अपनी हेल्थ ID बनाएँ।"
+            : "Details filled in. Please review them, then create your Health ID.");
         } catch (err) {
           showExtractStatus(err.message || "Could not extract medical data.", true);
         } finally {
           extractBtn.disabled = false;
           extractSpinner.classList.add("hidden");
-          extractBtnText.textContent = "Auto-Fill Profile with Gemini AI";
+          extractBtnText.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
+            ? "नुस्खे से जानकारी भरें"
+            : "Fill details from prescription";
         }
       });
     }
@@ -1040,7 +1120,7 @@
 
           ctx.fillStyle = "#64748b";
           ctx.font = "600 24px system-ui, -apple-system, Segoe UI, sans-serif";
-          ctx.fillText("MediAI Emergency Pass • Zero-Login Responder Access", 540, 1835);
+          ctx.fillText("SASTRA Health • Emergency Medical ID", 540, 1835);
 
           const link = document.createElement("a");
           link.download = `lockscreen-${healthId}.png`;

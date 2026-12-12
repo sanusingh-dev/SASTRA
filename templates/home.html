@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediAI Emergency Pass — Dual-Portal Healthcare Vault</title>
+  <title>SASTRA Health — Emergency Medical ID &amp; Records</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark";
+      document.documentElement.lang = localStorage.getItem("app_lang") === "hi" ? "hi" : "en";
+    } catch (_) {
+      document.documentElement.dataset.theme = "dark";
+      document.documentElement.lang = "en";
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}" />
+  <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased flex flex-col justify-between">
   <!-- Top Bar -->
@@ -15,15 +26,17 @@
           +
         </div>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">MediAI Emergency Pass</h1>
-          <p class="text-xs text-slate-400">Dual-Portal Healthcare Vault &amp; Zero-Login Crisis Triage</p>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white" data-en="SASTRA Health" data-hi="SASTRA Health">SASTRA Health</h1>
+          <p class="text-xs text-slate-400" data-en="Emergency Medical ID &amp; Records" data-hi="आपातकालीन मेडिकल ID और स्वास्थ्य रिकॉर्ड">Emergency Medical ID &amp; Records</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 text-xs bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 self-start sm:self-auto">
-        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="text-slate-300">QR Host:</span>
-        <code class="text-emerald-300 font-mono font-semibold">http://{{ local_ip }}:5000</code>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div class="language-switcher" role="group" data-en-aria-label="Choose language" data-hi-aria-label="भाषा चुनें">
+          <button class="language-option" type="button" data-lang-choice="en" aria-pressed="true">🌐 English</button>
+          <button class="language-option" type="button" data-lang-choice="hi" aria-pressed="false">🇮🇳 हिंदी</button>
+        </div>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">🌙 Dark</button>
       </div>
     </div>
   </header>
@@ -31,14 +44,14 @@
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 w-full">
     <!-- Hero -->
     <section class="text-center max-w-3xl mx-auto space-y-4">
-      <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-3.5 py-1.5 rounded-full">
-        Strictly Isolated • Biometric &amp; PIN Protected • Gemini AI Powered
+      <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 px-3.5 py-1.5 rounded-full" data-en="Secure health records • Access you control" data-hi="सुरक्षित स्वास्थ्य रिकॉर्ड • पहुँच आपके नियंत्रण में">
+        Secure health records • Access you control
       </span>
-      <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-        Choose Your Healthcare Portal
+      <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight" data-en="Your Life-Saving Medical ID, Ready When Seconds Matter" data-hi="आपकी जीवनरक्षक मेडिकल ID, जब हर सेकंड मायने रखता है">
+        Your Life-Saving Medical ID, Ready When Seconds Matter
       </h2>
-      <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
-        Every patient receives an isolated <span class="text-white font-semibold">MEDI-XXXX</span> Health Vault, AI-analyzed medical report gallery, and an instant zero-login Emergency QR Pass for paramedics.
+      <p class="text-sm sm:text-base text-slate-400 leading-relaxed" data-en="Store your prescriptions, allergies, and blood group safely in one place—and share critical details instantly with paramedics and doctors during an emergency." data-hi="अपने नुस्खे, एलर्जी और रक्त समूह को एक जगह सुरक्षित रखें—और आपातकाल में ज़रूरी जानकारी पैरामेडिक्स और डॉक्टरों के साथ तुरंत साझा करें।">
+        Store your prescriptions, allergies, and blood group safely in one place—and share critical details instantly with paramedics and doctors during an emergency.
       </p>
     </section>
 
@@ -55,35 +68,35 @@
             <div class="w-14 h-14 rounded-2xl bg-red-600/15 border border-red-500/40 flex items-center justify-center text-3xl">
               🛡️
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-red-950/80 border border-red-700/60 text-red-300">
-              Private Session Vault
+            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-red-950/80 border border-red-700/60 text-red-300" data-en="For patients and families" data-hi="मरीज़ों और परिवारों के लिए">
+              For patients and families
             </span>
           </div>
 
           <div>
-            <h3 class="text-2xl font-black text-white group-hover:text-red-300 transition">
-              Patient Health Vault
+            <h3 class="text-2xl font-black text-white group-hover:text-red-300 transition" data-en="Patient &amp; Family Portal" data-hi="मरीज़ और परिवार पोर्टल">
+              Patient &amp; Family Portal
             </h3>
-            <p class="text-sm text-slate-400 mt-2 leading-relaxed">
-              Register for a unique <strong class="text-slate-200">MEDI-XXXX Health ID</strong> with Gemini AI prescription extraction, upload lab/scan report photos, download your QR Lock-Screen Pass, and monitor who viewed your profile.
+            <p class="text-sm text-slate-400 mt-2 leading-relaxed" data-en="Create your Health ID, upload prescriptions &amp; lab reports, and download your Emergency QR Card." data-hi="अपनी हेल्थ ID बनाएँ, नुस्खे और लैब रिपोर्ट अपलोड करें, और अपना आपातकालीन QR कार्ड डाउनलोड करें।">
+              Create your Health ID, upload prescriptions &amp; lab reports, and download your Emergency QR Card.
             </p>
           </div>
 
           <ul class="space-y-2 text-xs text-slate-300 pt-1">
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> Login via Unique Health ID + PIN or Thumbprint
+              <span class="text-emerald-400 font-bold">✓</span> <span data-en="Sign in with your Health ID and PIN" data-hi="अपनी हेल्थ ID और PIN से साइन इन करें">Sign in with your Health ID and PIN</span>
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> Multi-Image Medical Reports Vault with AI Summaries
+              <span class="text-emerald-400 font-bold">✓</span> <span data-en="Keep prescriptions and reports together" data-hi="नुस्खे और रिपोर्ट एक जगह रखें">Keep prescriptions and reports together</span>
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-emerald-400 font-bold">✓</span> Live Privacy Audit Log (Doctor &amp; QR Scans)
+              <span class="text-emerald-400 font-bold">✓</span> <span data-en="Review recent access to your records" data-hi="अपने रिकॉर्ड की हाल की पहुँच देखें">Review recent access to your records</span>
             </li>
           </ul>
         </div>
 
         <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-bold text-red-400 group-hover:text-red-300">
-          <span>Enter Patient Health Vault</span>
+          <span data-en="Open Patient &amp; Family Portal" data-hi="मरीज़ और परिवार पोर्टल खोलें">Open Patient &amp; Family Portal</span>
           <span class="text-lg group-hover:translate-x-1 transition-transform">→</span>
         </div>
       </a>
@@ -99,35 +112,35 @@
             <div class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-3xl">
               🩺
             </div>
-            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-sky-950/80 border border-sky-700/60 text-sky-300">
-              Hospital / Physician
+            <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-sky-950/80 border border-sky-700/60 text-sky-300" data-en="For healthcare professionals" data-hi="स्वास्थ्य पेशेवरों के लिए">
+              For healthcare professionals
             </span>
           </div>
 
           <div>
-            <h3 class="text-2xl font-black text-white group-hover:text-sky-300 transition">
-              Doctor Clinical Portal
+            <h3 class="text-2xl font-black text-white group-hover:text-sky-300 transition" data-en="Doctor &amp; Hospital Portal" data-hi="डॉक्टर और अस्पताल पोर्टल">
+              Doctor &amp; Hospital Portal
             </h3>
-            <p class="text-sm text-slate-400 mt-2 leading-relaxed">
-              Dedicated hospital interface to unlock a specific patient's complete clinical history, medications, AI red-flag alerts, and high-resolution medical report gallery via <strong class="text-slate-200">Health ID + Biometric Thumbprint</strong>.
+            <p class="text-sm text-slate-400 mt-2 leading-relaxed" data-en="Authorized clinical access to patient medical history and reports with patient verification." data-hi="मरीज़ की पुष्टि के बाद उनके स्वास्थ्य इतिहास और रिपोर्ट तक अधिकृत चिकित्सकीय पहुँच।">
+              Authorized clinical access to patient medical history and reports with patient verification.
             </p>
           </div>
 
           <ul class="space-y-2 text-xs text-slate-300 pt-1">
             <li class="flex items-center gap-2">
-              <span class="text-sky-400 font-bold">✓</span> WebAuthn / Animated Biometric Thumbprint Verification
+              <span class="text-sky-400 font-bold">✓</span> <span data-en="Verify patients before viewing records" data-hi="रिकॉर्ड देखने से पहले मरीज़ की पुष्टि करें">Verify patients before viewing records</span>
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-sky-400 font-bold">✓</span> Full Report Image Gallery with Click-to-Zoom Modal
+              <span class="text-sky-400 font-bold">✓</span> <span data-en="View uploaded reports and prescriptions" data-hi="अपलोड की गई रिपोर्ट और नुस्खे देखें">View uploaded reports and prescriptions</span>
             </li>
             <li class="flex items-center gap-2">
-              <span class="text-sky-400 font-bold">✓</span> Automatically Logged in Patient Privacy Audit Trail
+              <span class="text-sky-400 font-bold">✓</span> <span data-en="Access is recorded for the patient" data-hi="पहुँच का विवरण मरीज़ के लिए दर्ज होता है">Access is recorded for the patient</span>
             </li>
           </ul>
         </div>
 
         <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-sm font-bold text-sky-400 group-hover:text-sky-300">
-          <span>Open Doctor Clinical Portal</span>
+          <span data-en="Open Doctor &amp; Hospital Portal" data-hi="डॉक्टर और अस्पताल पोर्टल खोलें">Open Doctor &amp; Hospital Portal</span>
           <span class="text-lg group-hover:translate-x-1 transition-transform">→</span>
         </div>
       </a>
@@ -136,22 +149,22 @@
     <!-- Architecture Strip -->
     <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
       <div class="space-y-1">
-        <div class="font-bold text-white uppercase tracking-wider">1. Strict Session Isolation</div>
-        <p class="text-slate-400">Logged-in patients only query their own <code class="text-slate-200">health_id</code> rows across <code class="text-slate-200">patients</code>, <code class="text-slate-200">medical_reports</code>, and <code class="text-slate-200">audit_logs</code>.</p>
+        <div class="font-bold text-white uppercase tracking-wider" data-en="Your records stay personal" data-hi="आपके रिकॉर्ड निजी रहते हैं">Your records stay personal</div>
+        <p class="text-slate-400" data-en="Patients can access their own health profile and uploaded reports after signing in." data-hi="साइन इन करने के बाद मरीज़ अपनी स्वास्थ्य प्रोफ़ाइल और अपलोड की गई रिपोर्ट देख सकते हैं।">Patients can access their own health profile and uploaded reports after signing in.</p>
       </div>
       <div class="space-y-1">
-        <div class="font-bold text-white uppercase tracking-wider">2. Biometric Clinical Gate</div>
-        <p class="text-slate-400">Doctors cannot browse patient lists—access requires an exact <code class="text-slate-200">MEDI-XXXX</code> ID plus biometric verification.</p>
+        <div class="font-bold text-white uppercase tracking-wider" data-en="Verified clinical access" data-hi="पुष्टि के बाद चिकित्सकीय पहुँच">Verified clinical access</div>
+        <p class="text-slate-400" data-en="Doctors look up a patient by Health ID and complete the available verification step." data-hi="डॉक्टर हेल्थ ID से मरीज़ को खोजते हैं और उपलब्ध पुष्टि प्रक्रिया पूरी करते हैं।">Doctors look up a patient by Health ID and complete the available verification step.</p>
       </div>
       <div class="space-y-1">
-        <div class="font-bold text-white uppercase tracking-wider">3. Zero-Login QR Triage</div>
-        <p class="text-slate-400">Scanning <code class="text-slate-200">/emergency/&lt;health_id&gt;</code> gives paramedics 5-second Tier 1 alerts &amp; Hindi voice playback while keeping Tier 2 PIN-locked.</p>
+        <div class="font-bold text-white uppercase tracking-wider" data-en="Emergency details at a glance" data-hi="आपातकाल में ज़रूरी जानकारी">Emergency details at a glance</div>
+        <p class="text-slate-400" data-en="An Emergency QR Card shares essential details with responders while private records remain protected." data-hi="आपातकालीन QR कार्ड मददगारों के साथ ज़रूरी जानकारी साझा करता है, जबकि निजी रिकॉर्ड सुरक्षित रहते हैं।">An Emergency QR Card shares essential details with responders while private records remain protected.</p>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-slate-900 py-5 text-center text-xs text-slate-500">
-    MediAI Emergency Pass • Built with Flask, SQLite &amp; Gemini AI
+  <footer class="border-t border-slate-900 py-5 text-center text-xs text-slate-500" data-en="SASTRA Health • Your emergency medical details, ready when needed." data-hi="SASTRA Health • ज़रूरत के समय आपकी ज़रूरी स्वास्थ्य जानकारी।">
+    SASTRA Health • Your emergency medical details, ready when needed.
   </footer>
 </body>
 </html>
