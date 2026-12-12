@@ -5,3 +5,5 @@ pillow
 python-dotenv
 gunicorn
 psycopg2-binary
+cryptography
+webauthn>=2.1,<3

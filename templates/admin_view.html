@@ -22,11 +22,26 @@
         <h1 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">SASTRA Health — Database Explorer</h1>
         <p class="mt-1 text-xs text-slate-400">Operational records only. PIN hashes and doctor password hashes are never displayed.</p>
       </div>
-      <button id="themeToggle" class="theme-toggle self-start sm:self-auto" type="button" aria-pressed="false">🌙 Dark</button>
+      <div class="flex flex-wrap gap-2">
+        <div class="language-switcher" role="group" aria-label="Choose language">
+          <button class="language-option" type="button" data-lang-choice="en" aria-pressed="true">English</button>
+          <button class="language-option" type="button" data-lang-choice="hi" aria-pressed="false">हिंदी</button>
+        </div>
+        <button id="themeToggle" class="theme-toggle self-start sm:self-auto" type="button" aria-pressed="false">🌙 Dark</button>
+      </div>
     </div>
   </header>
 
   <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="flex flex-wrap gap-2">
+      <span class="rounded-full border px-3 py-1.5 text-xs font-bold {% if ledger_integrity_verified %}border-emerald-700 bg-emerald-950 text-emerald-200{% else %}border-red-700 bg-red-950 text-red-200{% endif %}">
+        {% if ledger_integrity_verified %}<span data-en="SHA-256 Chain Verified" data-hi="SHA-256 चेन सत्यापित">SHA-256 Chain Verified</span>{% else %}<span data-en="Tamper Detected" data-hi="छेड़छाड़ का पता चला">Tamper Detected</span>{% endif %}
+      </span>
+      <span class="rounded-full border px-3 py-1.5 text-xs font-bold {% if handover_integrity_verified %}border-emerald-700 bg-emerald-950 text-emerald-200{% else %}border-red-700 bg-red-950 text-red-200{% endif %}">
+        {% if handover_integrity_verified %}<span data-en="Handover Chain Verified" data-hi="हैंडओवर चेन सत्यापित">Handover Chain Verified</span>{% else %}<span data-en="Handover Tamper Detected" data-hi="हैंडओवर में छेड़छाड़">Handover Tamper Detected</span>{% endif %}
+      </span>
+      <span class="rounded-full border border-sky-700 bg-sky-950 px-3 py-1.5 text-xs font-bold text-sky-200" data-en="Encrypted at Rest (Fernet)" data-hi="Fernet से एन्क्रिप्टेड">Encrypted at Rest (Fernet)</span>
+    </div>
     <section aria-label="Database totals" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       <article class="rounded-2xl border border-sky-800/60 bg-slate-900 p-4">
         <p class="text-xs font-semibold uppercase tracking-wide text-sky-300">Doctors</p>
@@ -60,6 +75,7 @@
         <button type="button" data-admin-filter="family_links" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Family Links</button>
         <button type="button" data-admin-filter="reports" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Reports</button>
         <button type="button" data-admin-filter="audit_logs" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Audit Logs</button>
+        <button type="button" data-admin-filter="handovers" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Emergency Handovers</button>
       </div>
     </section>
 
@@ -97,7 +113,7 @@
             {% for patient in patients %}
               <tr data-search-row class="text-slate-200">
                 <td class="whitespace-nowrap px-4 py-3 font-mono text-emerald-300">{{ patient.health_id }}</td><td class="px-4 py-3">{{ patient.full_name }}</td><td class="whitespace-nowrap px-4 py-3 font-bold">{{ patient.blood_group }}</td><td class="max-w-xs whitespace-normal px-4 py-3">{{ patient.allergies or "None reported" }}</td><td class="px-4 py-3">{{ patient.contact_name or "—" }}</td><td class="whitespace-nowrap px-4 py-3">{{ patient.contact_phone or "—" }}</td>
-                <td class="px-4 py-3"><img src="{{ url_for('static', filename='qrcodes/' ~ patient.health_id ~ '.png') }}" alt="QR for {{ patient.health_id }}" loading="lazy" class="h-16 w-16 rounded-lg bg-white p-1" /></td>
+                <td class="px-4 py-3"><span class="text-xs text-slate-400" data-en="Private" data-hi="निजी">Private</span></td>
               </tr>
             {% endfor %}
             <tr data-empty-row {% if patients %}hidden{% endif %}><td colspan="7" class="px-4 py-6 text-center text-sm text-slate-400">No matching patient records.</td></tr>
@@ -137,7 +153,7 @@
           <tbody class="divide-y divide-slate-800">
             {% for report in reports %}
               <tr data-search-row class="align-top text-slate-200">
-                <td class="px-4 py-3 font-mono">{{ report.id }}</td><td class="whitespace-nowrap px-4 py-3 font-mono text-emerald-300">{{ report.health_id }}</td><td class="max-w-xs whitespace-normal px-4 py-3 font-semibold">{{ report.report_title }}</td><td class="px-4 py-3"><img src="{{ report.image_src }}" alt="{{ report.report_title }}" loading="lazy" class="h-16 w-20 rounded-lg bg-white object-cover" /></td><td class="max-w-md whitespace-pre-wrap px-4 py-3 text-xs leading-relaxed text-slate-300">{{ report.ai_summary or "—" }}</td><td class="whitespace-nowrap px-4 py-3">{{ report.uploaded_at }}</td>
+                <td class="px-4 py-3 font-mono">{{ report.id }}</td><td class="whitespace-nowrap px-4 py-3 font-mono text-emerald-300">{{ report.health_id }}</td><td class="max-w-xs whitespace-normal px-4 py-3 font-semibold">{{ report.report_title }}</td><td class="px-4 py-3"><span class="text-xs text-slate-400">[ENCRYPTED]</span></td><td class="max-w-md whitespace-pre-wrap px-4 py-3 text-xs leading-relaxed text-slate-300">{{ report.ai_summary }} · {% if report.wrapped_key_present %}[RANDOM KEY WRAPPED]{% else %}[WRAPPED KEY MISSING]{% endif %}</td><td class="whitespace-nowrap px-4 py-3">{{ report.uploaded_at }}</td>
               </tr>
             {% endfor %}
             <tr data-empty-row {% if reports %}hidden{% endif %}><td colspan="6" class="px-4 py-6 text-center text-sm text-slate-400">No matching medical reports.</td></tr>
@@ -153,13 +169,34 @@
       <div class="overflow-x-auto">
         <table class="w-full min-w-[650px] text-left text-sm">
           <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
-            <th class="px-4 py-3">Log ID</th><th class="px-4 py-3">Health ID</th><th class="px-4 py-3">Accessor role</th><th class="px-4 py-3">Accessed at</th>
+            <th class="px-4 py-3">Log ID</th><th class="px-4 py-3">Health ID</th><th class="px-4 py-3">Accessor role</th><th class="px-4 py-3">Accessed at</th><th class="px-4 py-3">Prev hash</th><th class="px-4 py-3">Record hash</th>
           </tr></thead>
           <tbody class="divide-y divide-slate-800">
             {% for log in audit_logs %}
-              <tr data-search-row class="text-slate-200"><td class="px-4 py-3 font-mono">{{ log.id }}</td><td class="px-4 py-3 font-mono text-emerald-300">{{ log.health_id }}</td><td class="max-w-xl whitespace-normal px-4 py-3">{{ log.accessor_role }}</td><td class="whitespace-nowrap px-4 py-3">{{ log.accessed_at }}</td></tr>
+              <tr data-search-row class="text-slate-200"><td class="px-4 py-3 font-mono">{{ log.id }}</td><td class="px-4 py-3 font-mono text-emerald-300">{{ log.health_id }}</td><td class="max-w-xl whitespace-normal px-4 py-3">{{ log.accessor_role }}</td><td class="whitespace-nowrap px-4 py-3">{{ log.accessed_at }}</td><td class="px-4 py-3 font-mono text-xs">{{ log.prev_hash }}</td><td class="px-4 py-3 font-mono text-xs">{{ log.record_hash }}</td></tr>
             {% endfor %}
-            <tr data-empty-row {% if audit_logs %}hidden{% endif %}><td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No matching audit logs.</td></tr>
+            <tr data-empty-row {% if audit_logs %}hidden{% endif %}><td colspan="6" class="px-4 py-6 text-center text-sm text-slate-400">No matching audit logs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-admin-table-section="handovers" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white" data-en="Emergency handovers" data-hi="आपातकालीन हैंडओवर">Emergency handovers</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[850px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">ID</th><th class="px-4 py-3">Health ID</th><th class="px-4 py-3">ID reference</th><th class="px-4 py-3">Verification method</th><th class="px-4 py-3">Token hash prefix</th><th class="px-4 py-3">Charge status</th><th class="px-4 py-3">Time</th><th class="px-4 py-3">Record hash</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for handover in handovers %}
+              <tr data-search-row class="text-slate-200">
+                <td class="px-4 py-3 font-mono">{{ handover.id }}</td><td class="px-4 py-3 font-mono">{{ handover.health_id }}</td><td class="px-4 py-3">{{ handover.responder_id_ref }}</td><td class="px-4 py-3">{{ handover.biometric_method }}</td><td class="px-4 py-3 font-mono text-xs">{{ handover.biometric_token_hash_prefix }}</td><td class="px-4 py-3 font-bold">{{ handover.charge_status }}</td><td class="px-4 py-3">{{ handover.recorded_at }}</td><td class="px-4 py-3 font-mono text-xs">{{ handover.record_hash }}</td>
+              </tr>
+            {% endfor %}
+            <tr data-empty-row {% if handovers %}hidden{% endif %}><td colspan="8" class="px-4 py-6 text-center text-sm text-slate-400">No matching emergency handovers.</td></tr>
           </tbody>
         </table>
       </div>

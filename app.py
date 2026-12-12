@@ -1,16 +1,20 @@
 import base64
+import hashlib
+import hmac
 import json
 import os
 import random
+import secrets
 import socket
 import sqlite3
 import tempfile
+import time
 import traceback
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 
 
@@ -30,6 +34,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
+from crypto_vault import decrypt_field, encrypt_field, has_wrapped_key, is_encrypted_field
 from ai_engine import (
     analyze_multiple_reports,
     check_patient_task_image,
@@ -148,6 +153,14 @@ class DatabaseConnection:
     def rollback(self) -> None:
         self._connection.rollback()
 
+    def lock_table_for_append(self, table_name: str) -> None:
+        if table_name not in {"audit_logs", "emergency_handovers"}:
+            raise ValueError("Unsupported append-only ledger table.")
+        if self._postgres:
+            self.execute(f"LOCK TABLE {table_name} IN EXCLUSIVE MODE")
+        elif not self._connection.in_transaction:
+            self.execute("BEGIN IMMEDIATE")
+
     def __enter__(self) -> "DatabaseConnection":
         return self
 
@@ -188,8 +201,202 @@ def _hash_secret(secret: str) -> str:
     return generate_password_hash(secret, method=PASSWORD_HASH_METHOD)
 
 
+def _table_columns(conn: DatabaseConnection, table_name: str) -> set:
+    if table_name not in {"doctors", "audit_logs", "emergency_handovers"}:
+        raise ValueError("Unsupported migration table.")
+    if DATABASE_URL:
+        rows = conn.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = ?",
+            (table_name,),
+        ).fetchall()
+        return {row["column_name"] for row in rows}
+    return {
+        row["name"]
+        for row in conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    }
+
+
+def _ensure_columns(
+    conn: DatabaseConnection,
+    table_name: str,
+    column_definitions: Tuple[Tuple[str, str], ...],
+) -> None:
+    existing_columns = _table_columns(conn, table_name)
+    for column_name, column_definition in column_definitions:
+        if column_name in existing_columns:
+            continue
+        savepoint = f"migrate_{table_name}_{column_name}"
+        conn.execute(f"SAVEPOINT {savepoint}")
+        try:
+            conn.execute(
+                f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}"
+            )
+        except Exception:
+            conn.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+            conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+            message = str(exc).lower()
+            if "already exists" not in message and "duplicate column" not in message:
+                raise
+        else:
+            conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+            existing_columns.add(column_name)
+
+
+def _sha256_chain_hash(*parts: str) -> str:
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def append_audit_log(
+    conn: DatabaseConnection,
+    health_id: str,
+    accessor_role: str,
+    accessed_at: Optional[str] = None,
+) -> str:
+    timestamp = accessed_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn.lock_table_for_append("audit_logs")
+    last_row = conn.execute(
+        "SELECT record_hash FROM audit_logs ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    previous_hash = last_row["record_hash"] if last_row and last_row["record_hash"] else "GENESIS"
+    record_hash = _sha256_chain_hash(previous_hash, health_id, accessor_role, timestamp)
+    conn.execute(
+        """
+        INSERT INTO audit_logs
+            (health_id, accessor_role, accessed_at, prev_hash, record_hash)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (health_id, accessor_role, timestamp, previous_hash, record_hash),
+    )
+    return record_hash
+
+
+def _handover_record_hash(
+    previous_hash: str,
+    health_id: str,
+    responder_name: str,
+    responder_phone: str,
+    responder_relation: str,
+    biometric_method: str,
+    biometric_token_hash: str,
+    recorded_at: str,
+) -> str:
+    return _sha256_chain_hash(
+        previous_hash,
+        health_id,
+        responder_name,
+        responder_phone,
+        responder_relation,
+        biometric_method,
+        biometric_token_hash,
+        recorded_at,
+    )
+
+
+def verify_ledger_integrity(conn: DatabaseConnection) -> bool:
+    previous_hash = "GENESIS"
+    rows = conn.execute(
+        """
+        SELECT health_id, accessor_role, accessed_at, prev_hash, record_hash
+        FROM audit_logs ORDER BY id
+        """
+    ).fetchall()
+    for row in rows:
+        expected_hash = _sha256_chain_hash(
+            previous_hash,
+            str(row["health_id"]),
+            str(row["accessor_role"]),
+            str(row["accessed_at"]),
+        )
+        if row["prev_hash"] != previous_hash or row["record_hash"] != expected_hash:
+            return False
+        previous_hash = expected_hash
+    return True
+
+
+def verify_handover_integrity(conn: DatabaseConnection) -> bool:
+    previous_hash = "GENESIS"
+    rows = conn.execute(
+        """
+        SELECT health_id, responder_name, responder_phone, responder_relation,
+               biometric_method, biometric_token_hash, recorded_at, prev_hash,
+               record_hash
+        FROM emergency_handovers ORDER BY id
+        """
+    ).fetchall()
+    for row in rows:
+        expected_hash = _handover_record_hash(
+            previous_hash,
+            str(row["health_id"]),
+            str(row["responder_name"]),
+            str(row["responder_phone"]),
+            str(row["responder_relation"]),
+            str(row["biometric_method"]),
+            str(row["biometric_token_hash"]),
+            str(row["recorded_at"]),
+        )
+        if row["prev_hash"] != previous_hash or row["record_hash"] != expected_hash:
+            return False
+        previous_hash = expected_hash
+    return True
+
+
+def _backfill_audit_ledger(conn: DatabaseConnection) -> None:
+    rows = conn.execute(
+        """
+        SELECT id, health_id, accessor_role, accessed_at, record_hash
+        FROM audit_logs ORDER BY id
+        """
+    ).fetchall()
+    if not rows or any(row["record_hash"] for row in rows):
+        return
+    previous_hash = "GENESIS"
+    for row in rows:
+        record_hash = _sha256_chain_hash(
+            previous_hash,
+            str(row["health_id"]),
+            str(row["accessor_role"]),
+            str(row["accessed_at"]),
+        )
+        conn.execute(
+            "UPDATE audit_logs SET prev_hash = ?, record_hash = ? WHERE id = ?",
+            (previous_hash, record_hash, row["id"]),
+        )
+        previous_hash = record_hash
+
+
+def _backfill_handover_ledger(conn: DatabaseConnection) -> None:
+    rows = conn.execute(
+        """
+        SELECT id, health_id, responder_name, responder_phone, responder_relation,
+               biometric_method, biometric_token_hash, recorded_at, record_hash
+        FROM emergency_handovers ORDER BY id
+        """
+    ).fetchall()
+    if not rows or any(row["record_hash"] for row in rows):
+        return
+    previous_hash = "GENESIS"
+    for row in rows:
+        record_hash = _handover_record_hash(
+            previous_hash,
+            str(row["health_id"]),
+            str(row["responder_name"]),
+            str(row["responder_phone"]),
+            str(row["responder_relation"]),
+            str(row["biometric_method"]),
+            str(row["biometric_token_hash"]),
+            str(row["recorded_at"]),
+        )
+        conn.execute(
+            "UPDATE emergency_handovers SET prev_hash = ?, record_hash = ? WHERE id = ?",
+            (previous_hash, record_hash, row["id"]),
+        )
+        previous_hash = record_hash
+
+
 def init_db() -> None:
     """Initialize tables, seed the demo doctor, and upgrade legacy patient PINs."""
+    legacy_report_files: List[Path] = []
     with get_db_connection() as conn:
         if not DATABASE_URL:
             conn.execute("PRAGMA journal_mode=WAL")
@@ -234,9 +441,19 @@ def init_db() -> None:
                 id {auto_id_type},
                 health_id TEXT NOT NULL,
                 accessor_role TEXT NOT NULL,
-                accessed_at TEXT NOT NULL
+                accessed_at TEXT NOT NULL,
+                prev_hash TEXT NOT NULL DEFAULT 'GENESIS',
+                record_hash TEXT NOT NULL DEFAULT ''
             )
             """
+        )
+        _ensure_columns(
+            conn,
+            "audit_logs",
+            (
+                ("prev_hash", "TEXT NOT NULL DEFAULT 'GENESIS'"),
+                ("record_hash", "TEXT NOT NULL DEFAULT ''"),
+            ),
         )
         conn.execute(
             """
@@ -252,39 +469,16 @@ def init_db() -> None:
             )
             """
         )
-        if DATABASE_URL:
-            doctor_columns = {
-                row["column_name"]
-                for row in conn.execute(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_schema = current_schema() AND table_name = 'doctors'"
-                ).fetchall()
-            }
-        else:
-            doctor_columns = {
-                row["name"] for row in conn.execute("PRAGMA table_info(doctors)").fetchall()
-            }
-        doctor_profile_columns = (
-            ("specialization", "TEXT NOT NULL DEFAULT 'General & Emergency Medicine'"),
-            ("license_no", "TEXT NOT NULL DEFAULT 'NMC-VERIFIED'"),
-            ("phone", "TEXT NOT NULL DEFAULT ''"),
-            ("city", "TEXT NOT NULL DEFAULT ''"),
+        _ensure_columns(
+            conn,
+            "doctors",
+            (
+                ("specialization", "TEXT NOT NULL DEFAULT 'General & Emergency Medicine'"),
+                ("license_no", "TEXT NOT NULL DEFAULT 'NMC-VERIFIED'"),
+                ("phone", "TEXT NOT NULL DEFAULT ''"),
+                ("city", "TEXT NOT NULL DEFAULT ''"),
+            ),
         )
-        for column_name, column_definition in doctor_profile_columns:
-            if column_name in doctor_columns:
-                continue
-            conn.execute("SAVEPOINT doctor_profile_migration")
-            try:
-                conn.execute(
-                    f"ALTER TABLE doctors ADD COLUMN {column_name} {column_definition}"
-                )
-            except Exception as exc:
-                conn.execute("ROLLBACK TO SAVEPOINT doctor_profile_migration")
-                conn.execute("RELEASE SAVEPOINT doctor_profile_migration")
-                if "already exists" not in str(exc).lower() and "duplicate column" not in str(exc).lower():
-                    raise
-            else:
-                conn.execute("RELEASE SAVEPOINT doctor_profile_migration")
         conn.execute(
             f"""
             CREATE TABLE IF NOT EXISTS family_links (
@@ -298,6 +492,39 @@ def init_db() -> None:
             """
         )
         conn.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS emergency_handovers (
+                id {auto_id_type},
+                health_id TEXT NOT NULL,
+                responder_name TEXT NOT NULL,
+                responder_phone TEXT NOT NULL,
+                responder_relation TEXT NOT NULL,
+                responder_id_ref TEXT,
+                biometric_method TEXT NOT NULL,
+                biometric_token_hash TEXT NOT NULL,
+                prev_hash TEXT NOT NULL,
+                record_hash TEXT NOT NULL,
+                recorded_at TEXT NOT NULL,
+                charge_status TEXT NOT NULL DEFAULT 'PENDING_CONFIRMATION',
+                confirmed_by_doctor_id TEXT NOT NULL DEFAULT '',
+                confirmed_at TEXT NOT NULL DEFAULT '',
+                discrepancy_note TEXT NOT NULL DEFAULT '',
+                handover_token_hash TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        _ensure_columns(
+            conn,
+            "emergency_handovers",
+            (
+                ("charge_status", "TEXT NOT NULL DEFAULT 'PENDING_CONFIRMATION'"),
+                ("confirmed_by_doctor_id", "TEXT NOT NULL DEFAULT ''"),
+                ("confirmed_at", "TEXT NOT NULL DEFAULT ''"),
+                ("discrepancy_note", "TEXT NOT NULL DEFAULT ''"),
+                ("handover_token_hash", "TEXT NOT NULL DEFAULT ''"),
+            ),
+        )
+        conn.execute(
             """
             INSERT INTO doctors
                 (doctor_id, doctor_name, hospital_name, password_hash)
@@ -306,8 +533,27 @@ def init_db() -> None:
             """,
             ("DOC-101", "Dr. Sharma", "City Hospital", _hash_secret("doc123")),
         )
+        doctor_rows = conn.execute(
+            "SELECT doctor_id, password_hash FROM doctors"
+        ).fetchall()
+        for doctor_row in doctor_rows:
+            stored_hash = doctor_row["password_hash"] or ""
+            hash_parts = stored_hash.split("$")
+            is_password_hash = (
+                len(hash_parts) == 3
+                and hash_parts[0].startswith(("scrypt:", "pbkdf2:"))
+                and bool(hash_parts[1])
+                and bool(hash_parts[2])
+            )
+            if not is_password_hash:
+                conn.execute(
+                    "UPDATE doctors SET password_hash = ? WHERE doctor_id = ?",
+                    (_hash_secret(stored_hash), doctor_row["doctor_id"]),
+                )
         patient_rows = conn.execute(
-            "SELECT health_id, pin_code FROM patients"
+            "SELECT health_id, pin_code, medications, conditions, critical_alerts, "
+            "hindi_summary, sos_sms "
+            "FROM patients"
         ).fetchall()
         for patient_row in patient_rows:
             stored_pin = patient_row["pin_code"] or ""
@@ -323,23 +569,129 @@ def init_db() -> None:
                     "UPDATE patients SET pin_code = ? WHERE health_id = ?",
                     (_hash_secret(stored_pin), patient_row["health_id"]),
                 )
-        legacy_reports = conn.execute(
-            "SELECT id, image_path FROM medical_reports "
-            "WHERE image_path NOT LIKE 'data:image/%'"
-        ).fetchall()
-        for report in legacy_reports:
-            stored_path = str(report["image_path"] or "")
-            image_path = (BASE_DIR / "static" / stored_path).resolve()
-            if image_path.parent != REPORT_DIR.resolve() or not image_path.is_file():
-                continue
-            extension = image_path.suffix.lower()
-            if extension not in ALLOWED_EXTENSIONS:
-                continue
-            conn.execute(
-                "UPDATE medical_reports SET image_path = ? WHERE id = ?",
-                (_report_data_uri(image_path.read_bytes(), extension), report["id"]),
+            medications = patient_row["medications"]
+            conditions = patient_row["conditions"]
+            hindi_summary = patient_row["hindi_summary"]
+            sos_sms = patient_row["sos_sms"]
+            critical_alerts = patient_row["critical_alerts"]
+            encrypted_medications = (
+                medications if is_encrypted_field(medications)
+                else encrypt_field(str(medications or ""))
             )
+            encrypted_conditions = (
+                conditions if is_encrypted_field(conditions)
+                else encrypt_field(str(conditions or ""))
+            )
+            encrypted_hindi_summary = (
+                hindi_summary if is_encrypted_field(hindi_summary)
+                else encrypt_field(str(hindi_summary or ""))
+            )
+            encrypted_sos_sms = (
+                sos_sms if is_encrypted_field(sos_sms)
+                else encrypt_field(str(sos_sms or ""))
+            )
+            encrypted_critical_alerts = (
+                critical_alerts if is_encrypted_field(critical_alerts)
+                else encrypt_field(str(critical_alerts or ""))
+            )
+            if (
+                encrypted_medications != medications
+                or encrypted_conditions != conditions
+                or encrypted_hindi_summary != hindi_summary
+                or encrypted_sos_sms != sos_sms
+                or encrypted_critical_alerts != critical_alerts
+            ):
+                conn.execute(
+                    "UPDATE patients SET medications = ?, conditions = ?, critical_alerts = ?, "
+                    "hindi_summary = ?, sos_sms = ? "
+                    "WHERE health_id = ?",
+                    (
+                        encrypted_medications,
+                        encrypted_conditions,
+                        encrypted_critical_alerts,
+                        encrypted_hindi_summary,
+                        encrypted_sos_sms,
+                        patient_row["health_id"],
+                    ),
+                )
+
+        report_rows = conn.execute(
+            "SELECT id, report_title, image_path, ai_summary FROM medical_reports"
+        ).fetchall()
+        for report in report_rows:
+            title_value = report["report_title"]
+            if not is_encrypted_field(title_value):
+                title_value = encrypt_field(str(title_value or ""))
+            image_value = str(report["image_path"] or "")
+            if not is_encrypted_field(image_value):
+                if image_value.startswith("data:image/"):
+                    pass
+                else:
+                    image_path = (BASE_DIR / "static" / image_value).resolve()
+                    if image_path.parent == REPORT_DIR.resolve() and image_path.is_file():
+                        extension = image_path.suffix.lower()
+                        if extension in ALLOWED_EXTENSIONS:
+                            image_value = _report_data_uri(
+                                image_path.read_bytes(),
+                                extension,
+                            )
+                            legacy_report_files.append(image_path)
+                image_value = encrypt_field(image_value)
+
+            summary_value = report["ai_summary"]
+            if not is_encrypted_field(summary_value):
+                summary_value = encrypt_field(str(summary_value or ""))
+            conn.execute(
+                "UPDATE medical_reports SET report_title = ?, image_path = ?, ai_summary = ? "
+                "WHERE id = ?",
+                (title_value, image_value, summary_value, report["id"]),
+            )
+
+        handover_rows = conn.execute(
+            """
+            SELECT id, responder_name, responder_phone, responder_id_ref
+            FROM emergency_handovers
+            """
+        ).fetchall()
+        for handover in handover_rows:
+            responder_name = handover["responder_name"]
+            responder_phone = handover["responder_phone"]
+            responder_id_ref = handover["responder_id_ref"]
+            encrypted_name = (
+                responder_name if is_encrypted_field(responder_name)
+                else encrypt_field(str(responder_name or ""))
+            )
+            encrypted_phone = (
+                responder_phone if is_encrypted_field(responder_phone)
+                else encrypt_field(str(responder_phone or ""))
+            )
+            encrypted_id_ref = (
+                responder_id_ref
+                if not responder_id_ref or is_encrypted_field(responder_id_ref)
+                else encrypt_field(str(responder_id_ref))
+            )
+            if (
+                encrypted_name != responder_name
+                or encrypted_phone != responder_phone
+                or encrypted_id_ref != responder_id_ref
+            ):
+                conn.execute(
+                    """
+                    UPDATE emergency_handovers
+                    SET responder_name = ?, responder_phone = ?, responder_id_ref = ?
+                    WHERE id = ?
+                    """,
+                    (encrypted_name, encrypted_phone, encrypted_id_ref, handover["id"]),
+                )
+
+        _backfill_audit_ledger(conn)
+        _backfill_handover_ledger(conn)
         conn.commit()
+    for report_path in legacy_report_files:
+        try:
+            report_path.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def get_local_ip() -> str:
@@ -424,10 +776,17 @@ def _report_image_src(image_path: str) -> str:
     return url_for("static", filename=image_path)
 
 
-def _prepare_report_rows(rows: List[Any]) -> List[Dict[str, Any]]:
+def _prepare_report_rows(
+    rows: List[Any],
+    include_images: bool = True,
+) -> List[Dict[str, Any]]:
     reports = [dict(row) for row in rows]
     for report in reports:
-        report["image_src"] = _report_image_src(str(report.get("image_path") or ""))
+        report["report_title"] = decrypt_field(str(report.get("report_title") or ""))
+        report["ai_summary"] = decrypt_field(str(report.get("ai_summary") or ""))
+        if include_images:
+            image_path = decrypt_field(str(report.get("image_path") or ""))
+            report["image_src"] = _report_image_src(image_path)
     return reports
 
 
@@ -444,10 +803,29 @@ def _parse_alerts(raw_alerts: Optional[str]) -> List[str]:
     return [raw_alerts] if raw_alerts.strip() else []
 
 
-def _hydrate_patient(row: Any) -> Dict[str, Any]:
-    """Convert a database patient row into a template-ready dictionary."""
+def _life_saving_alerts(patient: Dict[str, Any]) -> List[str]:
+    alerts = []
+    blood_group = str(patient.get("blood_group") or "").strip()
+    allergies = str(patient.get("allergies") or "").strip()
+    if blood_group:
+        alerts.append(f"Blood group {blood_group} — verify before transfusion.")
+    if allergies and allergies.lower() != "none reported":
+        alerts.append(f"Check recorded allergies: {allergies}.")
+    return alerts
+
+
+def _hydrate_patient(row: Any, decrypt_tier2: bool = False) -> Dict[str, Any]:
+    """Convert a patient row for a view; decrypt clinical fields only when authorized."""
     data = dict(row)
-    data["alerts_list"] = _parse_alerts(data.get("critical_alerts"))
+    if decrypt_tier2:
+        for field_name in (
+            "medications", "conditions", "critical_alerts", "hindi_summary",
+        ):
+            if field_name in data:
+                data[field_name] = decrypt_field(str(data.get(field_name) or ""))
+        data["alerts_list"] = _parse_alerts(data.get("critical_alerts"))
+    else:
+        data["alerts_list"] = []
     return data
 
 
@@ -509,7 +887,11 @@ def patient_portal():
             }
 
             try:
-                brief = generate_responder_brief(profile_payload)
+                brief = generate_responder_brief({
+                    "full_name": full_name,
+                    "blood_group": blood_group,
+                    "allergies": allergies,
+                })
                 critical_alerts = brief.get("critical_alerts", [])
                 hindi_summary = brief.get("hindi_summary", "")
                 sos_sms = brief.get("sos_sms", "")
@@ -527,7 +909,7 @@ def patient_portal():
                     f"SOS MEDICAL ALERT: {full_name} (Blood: {blood_group}) needs urgent medical help. "
                     f"Allergies: {allergies[:45]}."
                 )[:160]
-                ai_note = f"(offline safety fallback — AI unavailable: {exc})"
+                ai_note = "(offline safety fallback — AI unavailable)"
 
             with get_db_connection() as conn:
                 health_id = generate_unique_health_id(conn)
@@ -545,15 +927,16 @@ def patient_portal():
                         _hash_secret(pin_code),
                         blood_group,
                         allergies,
-                        medications,
-                        conditions,
+                        encrypt_field(medications),
+                        encrypt_field(conditions),
                         contact_name,
                         contact_phone,
-                        json.dumps(critical_alerts, ensure_ascii=False),
-                        hindi_summary,
-                        sos_sms,
+                        encrypt_field(json.dumps(critical_alerts, ensure_ascii=False)),
+                        encrypt_field(hindi_summary),
+                        encrypt_field(sos_sms),
                     ),
                 )
+                append_audit_log(conn, health_id, "Patient Record Created")
                 conn.commit()
 
             base_url = request.host_url.rstrip("/")
@@ -571,7 +954,6 @@ def patient_portal():
         if action == "login":
             health_id = (request.form.get("health_id") or "").strip().upper()
             pin_code = (request.form.get("pin_code") or "").strip()
-            biometric_verified = (request.form.get("biometric_verified") or "").strip() == "1"
 
             if not health_id:
                 flash("Enter your Unique Health ID (e.g., MEDI-4829) to unlock your vault.", "error")
@@ -586,14 +968,13 @@ def patient_portal():
                 flash(f"No Patient Health Vault found for ID '{health_id}'.", "error")
                 return redirect(url_for("patient_portal"))
 
-            if not biometric_verified and not check_password_hash(row["pin_code"], pin_code):
-                flash("Incorrect PIN Code. Use your Doctor/Vault PIN or Biometric Thumbprint.", "error")
+            if not check_password_hash(row["pin_code"], pin_code):
+                flash("Incorrect PIN Code.", "error")
                 return redirect(url_for("patient_portal"))
 
             session["patient_health_id"] = row["health_id"]
             session["patient_family_owner_health_id"] = row["health_id"]
-            method_label = "Biometric Thumbprint" if biometric_verified else "PIN"
-            flash(f"Unlocked Private Vault for {row['full_name']} ({row['health_id']}) via {method_label}.", "success")
+            flash(f"Unlocked Private Vault for {row['full_name']} ({row['health_id']}) via PIN.", "success")
             return redirect(url_for("patient_portal"))
 
         if action == "upload_report":
@@ -655,12 +1036,13 @@ def patient_portal():
                         """,
                         (
                             active_id,
-                            title_for_row,
-                            image_data_uri,
-                            ai_summary,
+                            encrypt_field(title_for_row),
+                            encrypt_field(image_data_uri),
+                            encrypt_field(ai_summary),
                             now_str,
                         ),
                     )
+                    append_audit_log(conn, active_id, "Medical Report Uploaded")
                     saved_count += 1
                 conn.commit()
 
@@ -680,6 +1062,8 @@ def patient_portal():
     reports: List[Dict[str, Any]] = []
     audit_logs: List[Dict[str, Any]] = []
     family_members: List[Dict[str, Any]] = []
+    handover_records: List[Dict[str, Any]] = []
+    ledger_integrity_verified = False
 
     if active_health_id:
         family_owner_health_id = session.get("patient_family_owner_health_id") or active_health_id
@@ -692,7 +1076,13 @@ def patient_portal():
                 session.pop("patient_health_id", None)
                 session.pop("patient_family_owner_health_id", None)
             else:
-                patient = _hydrate_patient(row)
+                accessor_role = (
+                    f"Family Vault Access by Owner {family_owner_health_id}"
+                    if active_health_id != family_owner_health_id
+                    else "Patient Vault Access"
+                )
+                append_audit_log(conn, active_health_id, accessor_role)
+                patient = _hydrate_patient(row, decrypt_tier2=True)
                 ensure_qr_image(
                     active_health_id,
                     f"{request.host_url.rstrip('/')}/emergency/{active_health_id}",
@@ -707,6 +1097,22 @@ def patient_portal():
                 ).fetchall()
                 reports = _prepare_report_rows(report_rows)
                 audit_logs = [dict(l) for l in log_rows]
+                handover_rows = conn.execute(
+                    """
+                    SELECT id, responder_name, responder_phone, responder_relation,
+                           biometric_method, recorded_at, record_hash, charge_status
+                    FROM emergency_handovers
+                    WHERE health_id = ?
+                    ORDER BY id DESC
+                    LIMIT 20
+                    """,
+                    (active_health_id,),
+                ).fetchall()
+                handover_records = [dict(item) for item in handover_rows]
+                for item in handover_records:
+                    item["responder_name"] = decrypt_field(item["responder_name"])
+                    item["responder_phone"] = decrypt_field(item["responder_phone"])
+                    item["short_record_hash"] = str(item["record_hash"])[:12] + "…"
                 family_rows = conn.execute(
                     """
                     SELECT p.health_id, p.full_name, p.blood_group, p.allergies,
@@ -734,6 +1140,7 @@ def patient_portal():
                         owner_member["relationship"] = "Account holder"
                         owner_member["is_account_owner"] = True
                         family_members.insert(0, owner_member)
+                ledger_integrity_verified = verify_ledger_integrity(conn)
 
     return render_template(
         "patient_vault.html",
@@ -741,6 +1148,8 @@ def patient_portal():
         reports=reports,
         audit_logs=audit_logs,
         family_members=family_members,
+        handover_records=handover_records,
+        ledger_integrity_verified=ledger_integrity_verified,
         local_ip=local_ip,
     )
 
@@ -841,6 +1250,11 @@ def link_family_member():
         if link_cursor.rowcount == 0:
             flash("This family member is already linked.", "warning")
             return redirect(url_for("patient_portal"))
+        append_audit_log(
+            conn,
+            owner_health_id,
+            f"Family Link Shared with {member_health_id} ({relationship})",
+        )
     flash("Family member linked successfully.", "success")
     return redirect(url_for("patient_portal"))
 
@@ -867,6 +1281,12 @@ def switch_family_vault(member_id: str):
             "SELECT health_id FROM patients WHERE health_id = ?",
             (member_id,),
         ).fetchone()
+        if family_link is not None and target_patient is not None:
+            append_audit_log(
+                conn,
+                member_id,
+                f"Family Vault Switch by Owner {owner_health_id}",
+            )
 
     if family_link is None or target_patient is None:
         abort(403)
@@ -894,6 +1314,8 @@ def regenerate_patient_pin():
             "UPDATE patients SET pin_code = ? WHERE health_id = ?",
             (_hash_secret(new_pin), active_id),
         ).rowcount
+        if updated:
+            append_audit_log(conn, active_id, "Patient PIN Rotated")
         conn.commit()
     if not updated:
         session.pop("patient_health_id", None)
@@ -919,13 +1341,14 @@ def delete_patient_report(report_id: int):
         if report is None:
             abort(404)
 
-        stored_image_path = str(report["image_path"] or "")
+        stored_image_path = decrypt_field(str(report["image_path"] or ""))
         if not (stored_image_path.startswith("data:image/") and ";base64," in stored_image_path):
             image_path = (BASE_DIR / "static" / stored_image_path).resolve()
             if image_path.parent != REPORT_DIR.resolve():
                 abort(400, description="Invalid report image path.")
             if image_path.is_file():
                 image_path.unlink()
+        append_audit_log(conn, active_id, "REPORT_DELETED")
         conn.execute(
             "DELETE FROM medical_reports WHERE id = ? AND health_id = ?",
             (report_id, active_id),
@@ -936,9 +1359,119 @@ def delete_patient_report(report_id: int):
     return redirect(url_for("patient_portal"))
 
 
+def _clear_doctor_grant() -> None:
+    for key in (
+        "doctor_grant_health_id",
+        "doctor_grant_visit_mode",
+        "doctor_grant_clinical_scope",
+        "doctor_grant_override",
+        "doctor_grant_expires_at",
+        "doctor_grant_method",
+    ):
+        session.pop(key, None)
+
+
+def _specialization_matches_scope(specialization: str, clinical_scope: str) -> bool:
+    normalized_specialization = specialization.lower().replace("&", "and")
+    normalized_scope = clinical_scope.lower().strip()
+    if "general" in normalized_specialization or "emergency" in normalized_specialization:
+        return True
+    aliases = {
+        "cardiology": ("cardio", "heart"),
+        "respiratory": ("respiratory", "pulmon", "chest", "asthma"),
+        "orthopedics": ("orthop", "orthopa", "bone", "musculoskeletal"),
+        "neurology": ("neuro", "brain"),
+        "endocrinology": ("endocr", "diabet"),
+        "other": (),
+    }
+    terms = aliases.get(normalized_scope, (normalized_scope,))
+    return any(term in normalized_specialization for term in terms)
+
+
+def _doctor_visit_data(
+    conn: DatabaseConnection,
+    health_id: str,
+    visit_mode: str,
+) -> Tuple[Dict[str, Any], List[Dict[str, Any]], List[Dict[str, Any]]]:
+    if visit_mode == "OPD":
+        row = conn.execute(
+            """
+            SELECT health_id, full_name, blood_group, allergies, medications,
+                   contact_name, contact_phone
+            FROM patients WHERE health_id = ?
+            """,
+            (health_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError("Patient record was not found.")
+        patient = dict(row)
+        patient["medications"] = decrypt_field(str(patient.get("medications") or ""))
+        patient["conditions"] = None
+        patient["hindi_summary"] = None
+        patient["alerts_list"] = _life_saving_alerts(patient)
+        latest_report = conn.execute(
+            """
+            SELECT id, report_title, ai_summary, uploaded_at
+            FROM medical_reports
+            WHERE health_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (health_id,),
+        ).fetchone()
+        reports: List[Dict[str, Any]] = []
+        if latest_report is not None:
+            report = dict(latest_report)
+            report["report_title"] = decrypt_field(
+                str(report.get("report_title") or "")
+            )
+            report["ai_summary"] = decrypt_field(str(report.get("ai_summary") or ""))
+            report["image_src"] = None
+            reports = [report]
+        return patient, reports, []
+
+    row = conn.execute(
+        """
+        SELECT health_id, full_name, blood_group, allergies, medications,
+               conditions, contact_name, contact_phone, critical_alerts, hindi_summary
+        FROM patients WHERE health_id = ?
+        """,
+        (health_id,),
+    ).fetchone()
+    if row is None:
+        raise LookupError("Patient record was not found.")
+    patient = _hydrate_patient(row, decrypt_tier2=True)
+    report_rows = conn.execute(
+        """
+        SELECT id, health_id, report_title, image_path, ai_summary, uploaded_at
+        FROM medical_reports
+        WHERE health_id = ?
+        ORDER BY id DESC
+        """,
+        (health_id,),
+    ).fetchall()
+    reports = _prepare_report_rows(report_rows)
+    handover_rows = conn.execute(
+        """
+        SELECT id, responder_name, responder_phone, responder_relation,
+               biometric_method, recorded_at, record_hash, charge_status
+        FROM emergency_handovers
+        WHERE health_id = ? AND charge_status = 'CONFIRMED'
+        ORDER BY id DESC
+        LIMIT 10
+        """,
+        (health_id,),
+    ).fetchall()
+    handovers = [dict(item) for item in handover_rows]
+    for item in handovers:
+        item["responder_name"] = decrypt_field(item["responder_name"])
+        item["responder_phone"] = decrypt_field(item["responder_phone"])
+    return patient, reports, handovers
+
+
 @app.route("/doctor", methods=["GET", "POST"])
 def doctor_portal():
-    """Authenticated doctor portal with patient biometric or PIN verification."""
+    """Authenticated doctor portal with consented, time-limited clinical access."""
     local_ip = get_local_ip()
     doctor_id = session.get("doctor_id")
     doctor = None
@@ -956,9 +1489,16 @@ def doctor_portal():
 
     patient = None
     reports: List[Dict[str, Any]] = []
+    handover_records: List[Dict[str, Any]] = []
+    pending_handovers: List[Dict[str, Any]] = []
     error_message: Optional[str] = None
     verified_method: Optional[str] = None
     searched_id = ""
+    visit_mode = "OPD"
+    clinical_scope = "General"
+    grant_expires_at = session.get("doctor_grant_expires_at")
+    handover_token_once = None
+    ledger_integrity_verified = False
 
     if request.method == "POST":
         action = (request.form.get("action") or "").strip()
@@ -975,6 +1515,12 @@ def doctor_portal():
             else:
                 session.clear()
                 session["doctor_id"] = doctor_row["doctor_id"]
+                with get_db_connection() as conn:
+                    append_audit_log(
+                        conn,
+                        f"DOCTOR-{doctor_row['doctor_id']}",
+                        "Doctor Login",
+                    )
                 flash("Doctor portal unlocked.", "success")
             return redirect(url_for("doctor_portal"))
 
@@ -1020,6 +1566,7 @@ def doctor_portal():
                         city,
                     ),
                 )
+                append_audit_log(conn, f"DOCTOR-{new_doctor_id}", "DOCTOR_REGISTERED")
                 conn.commit()
             session.clear()
             session["doctor_id"] = new_doctor_id
@@ -1027,7 +1574,7 @@ def doctor_portal():
             return redirect(url_for("doctor_portal"))
 
         if action == "doctor_logout":
-            session.pop("doctor_id", None)
+            session.clear()
             flash("Doctor portal locked.", "success")
             return redirect(url_for("doctor_portal"))
 
@@ -1036,57 +1583,262 @@ def doctor_portal():
             return redirect(url_for("doctor_portal"))
 
         searched_id = (request.form.get("health_id") or "").strip().upper()
-        biometric_verified = (request.form.get("biometric_verified") or "").strip() == "1"
-        verified_method = (
-            (request.form.get("verification_method") or "Biometric Thumbprint").strip()
-            if biometric_verified
-            else "Patient PIN"
-        )
+        visit_mode = (request.form.get("visit_mode") or "OPD").strip().upper()
+        if visit_mode not in {"OPD", "EMERGENCY"}:
+            visit_mode = "OPD"
+        clinical_scope = (request.form.get("clinical_scope") or "General").strip()
+        valid_scopes = {
+            "General", "Cardiology", "Respiratory", "Orthopedics",
+            "Neurology", "Endocrinology", "Other",
+        }
+        if clinical_scope not in valid_scopes:
+            clinical_scope = "General"
         patient_pin = (request.form.get("patient_pin") or "").strip()
+        override_reason = (request.form.get("emergency_override_reason") or "").strip()
 
         if not searched_id:
             error_message = "Please enter a valid Patient Health ID (e.g., MEDI-4829)."
         else:
             with get_db_connection() as conn:
-                row = conn.execute(
-                    "SELECT * FROM patients WHERE health_id = ?", (searched_id,)
+                auth_row = conn.execute(
+                    "SELECT pin_code FROM patients WHERE health_id = ?",
+                    (searched_id,),
                 ).fetchone()
-                if row is None:
+                pending_rows = conn.execute(
+                    """
+                    SELECT id, health_id, responder_name, responder_phone,
+                           responder_relation, biometric_method, recorded_at
+                    FROM emergency_handovers
+                    WHERE health_id = ? AND charge_status = 'PENDING_CONFIRMATION'
+                    ORDER BY id DESC
+                    """,
+                    (searched_id,),
+                ).fetchall()
+                pending_handovers = [dict(item) for item in pending_rows]
+                for item in pending_handovers:
+                    item["responder_name"] = decrypt_field(item["responder_name"])
+                    item["responder_phone"] = decrypt_field(item["responder_phone"])
+                if auth_row is None:
                     error_message = f"No patient record found for Health ID '{searched_id}'."
-                elif not biometric_verified and not check_password_hash(row["pin_code"], patient_pin):
-                    error_message = "Patient PIN or Biometric Thumbprint verification is required."
                 else:
-                    accessed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    conn.execute(
-                        "INSERT INTO audit_logs (health_id, accessor_role, accessed_at) VALUES (?, ?, ?)",
-                        (
-                            searched_id,
-                            f"{doctor['doctor_name']} ({doctor['hospital_name']}; "
-                            f"{doctor['specialization']}; license {doctor['license_no']}; "
-                            f"city {doctor['city'] or 'not provided'}; "
-                            f"phone {doctor['phone'] or 'not provided'}) - "
-                            f"{'Biometric Verified' if biometric_verified else 'Patient PIN Verified'}",
-                            accessed_at,
-                        ),
+                    pin_verified = bool(patient_pin) and check_password_hash(
+                        auth_row["pin_code"], patient_pin
                     )
-                    conn.commit()
-                    patient = _hydrate_patient(row)
-                    report_rows = conn.execute(
-                        "SELECT * FROM medical_reports WHERE health_id = ? ORDER BY id DESC",
-                        (searched_id,),
-                    ).fetchall()
-                    reports = _prepare_report_rows(report_rows)
+                    confirmed_handover = False
+                    if visit_mode == "EMERGENCY":
+                        confirmed_handover = conn.execute(
+                            """
+                            SELECT 1 FROM emergency_handovers
+                            WHERE health_id = ? AND charge_status = 'CONFIRMED'
+                            LIMIT 1
+                            """,
+                            (searched_id,),
+                        ).fetchone() is not None
+                    if not pin_verified and not confirmed_handover:
+                        error_message = (
+                            "Patient PIN is required; Emergency mode may also use "
+                            "a confirmed emergency handover."
+                        )
+                    else:
+                        specialization_matches = _specialization_matches_scope(
+                            doctor["specialization"], clinical_scope
+                        )
+                        if not specialization_matches and not override_reason:
+                            error_message = (
+                                "Your specialization does not match this clinical scope. "
+                                "Enter an Emergency Override Reason to continue."
+                            )
+                        elif not specialization_matches and len(override_reason) > 500:
+                            error_message = (
+                                "Emergency Override Reason must be 500 characters or fewer."
+                            )
+                        else:
+                            verified_method = (
+                                "Patient PIN"
+                                if pin_verified
+                                else "Confirmed Emergency Handover"
+                            )
+                            accessor_role = (
+                                f"{doctor['doctor_name']} ({doctor['hospital_name']}; "
+                                f"doctor_id={doctor['doctor_id']}; "
+                                f"specialization={doctor['specialization']}) - "
+                                f"{verified_method}; visit_mode={visit_mode}; "
+                                f"clinical_scope={clinical_scope}"
+                            )
+                            if not specialization_matches:
+                                accessor_role += (
+                                    f"; Emergency Override Reason: {override_reason}"
+                                )
+                            append_audit_log(conn, searched_id, accessor_role)
+                            session["doctor_grant_health_id"] = searched_id
+                            session["doctor_grant_visit_mode"] = visit_mode
+                            session["doctor_grant_clinical_scope"] = clinical_scope
+                            session["doctor_grant_override"] = not specialization_matches
+                            session["doctor_grant_method"] = verified_method
+                            session["doctor_grant_expires_at"] = time.time() + 600
+                            grant_expires_at = session["doctor_grant_expires_at"]
+                            patient, reports, handover_records = _doctor_visit_data(
+                                conn, searched_id, visit_mode
+                            )
+                            ledger_integrity_verified = verify_ledger_integrity(conn)
+                conn.commit()
+    elif doctor is not None:
+        try:
+            grant_expires_at = float(session.get("doctor_grant_expires_at", 0))
+        except (TypeError, ValueError):
+            grant_expires_at = 0
+        if grant_expires_at and grant_expires_at <= time.time():
+            _clear_doctor_grant()
+            grant_expires_at = None
+        grant_health_id = session.get("doctor_grant_health_id")
+        if grant_health_id and grant_expires_at:
+            visit_mode = session.get("doctor_grant_visit_mode", "OPD")
+            clinical_scope = session.get("doctor_grant_clinical_scope", "General")
+            specialization_matches = _specialization_matches_scope(
+                doctor["specialization"], clinical_scope
+            )
+            if (
+                visit_mode in {"OPD", "EMERGENCY"}
+                and (specialization_matches or session.get("doctor_grant_override"))
+            ):
+                searched_id = grant_health_id
+                verified_method = session.get("doctor_grant_method")
+                with get_db_connection() as conn:
+                    patient, reports, handover_records = _doctor_visit_data(
+                        conn, searched_id, visit_mode
+                    )
+                    append_audit_log(
+                        conn,
+                        searched_id,
+                        f"{doctor['doctor_name']} ({doctor['hospital_name']}; "
+                        f"doctor_id={doctor['doctor_id']}; "
+                        f"specialization={doctor['specialization']}) - "
+                        f"Visit Refresh; visit_mode={visit_mode}",
+                    )
+                    ledger_integrity_verified = verify_ledger_integrity(conn)
+            else:
+                _clear_doctor_grant()
+                grant_expires_at = None
+
+    if doctor is not None:
+        handover_token_once = session.pop("handover_token_once", None)
 
     return render_template(
         "doctor.html",
         patient=patient,
         reports=reports,
+        handover_records=handover_records,
+        pending_handovers=pending_handovers,
         error_message=error_message,
         verified_method=verified_method,
         searched_id=searched_id,
         local_ip=local_ip,
         doctor=doctor,
+        visit_mode=visit_mode,
+        clinical_scope=clinical_scope,
+        grant_expires_at=grant_expires_at,
+        handover_token_once=handover_token_once,
+        ledger_integrity_verified=ledger_integrity_verified,
     )
+
+
+@app.route("/doctor/close-visit", methods=["POST"])
+def close_doctor_visit():
+    if not session.get("doctor_id"):
+        abort(403)
+    health_id = session.get("doctor_grant_health_id")
+    if health_id:
+        with get_db_connection() as conn:
+            append_audit_log(conn, health_id, "Doctor Visit Closed")
+    _clear_doctor_grant()
+    return redirect(url_for("doctor_portal"))
+
+
+@app.route("/doctor/handover/<int:handover_id>/verify", methods=["POST"])
+def verify_emergency_handover(handover_id: int):
+    doctor_id = session.get("doctor_id")
+    if not doctor_id:
+        abort(403)
+    raw_token = None
+    with get_db_connection() as conn:
+        doctor_row = conn.execute(
+            "SELECT doctor_id, doctor_name, specialization, hospital_name "
+            "FROM doctors WHERE doctor_id = ?",
+            (doctor_id,),
+        ).fetchone()
+        if doctor_row is None:
+            session.pop("doctor_id", None)
+            abort(403)
+        doctor = dict(doctor_row)
+        handover = conn.execute(
+            "SELECT id, health_id, charge_status FROM emergency_handovers WHERE id = ?",
+            (handover_id,),
+        ).fetchone()
+        if handover is None:
+            abort(404)
+        decision = (request.form.get("decision") or "").strip().lower()
+        if handover["charge_status"] != "PENDING_CONFIRMATION":
+            flash("This handover has already been reviewed.", "warning")
+            return redirect(url_for("doctor_portal"))
+        confirmed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if decision == "confirm":
+            raw_token = secrets.token_urlsafe(24)
+            updated = conn.execute(
+                """
+                UPDATE emergency_handovers
+                SET charge_status = 'CONFIRMED', confirmed_by_doctor_id = ?,
+                    confirmed_at = ?, handover_token_hash = ?
+                WHERE id = ? AND charge_status = 'PENDING_CONFIRMATION'
+                """,
+                (
+                    doctor_id,
+                    confirmed_at,
+                    hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+                    handover_id,
+                ),
+            ).rowcount
+            if updated != 1:
+                flash("This handover was reviewed by another doctor.", "warning")
+                return redirect(url_for("doctor_portal"))
+            audit_action = "HANDOVER_CONFIRMED"
+            session["handover_token_once"] = raw_token
+        elif decision == "flag":
+            discrepancy_note = (request.form.get("discrepancy_note") or "").strip()
+            if not discrepancy_note or len(discrepancy_note) > 500:
+                flash("A discrepancy note of 1–500 characters is required.", "error")
+                return redirect(url_for("doctor_portal"))
+            updated = conn.execute(
+                """
+                UPDATE emergency_handovers
+                SET charge_status = 'DISPUTED_FOR_POLICE',
+                    confirmed_by_doctor_id = ?, confirmed_at = ?, discrepancy_note = ?
+                WHERE id = ? AND charge_status = 'PENDING_CONFIRMATION'
+                """,
+                (doctor_id, confirmed_at, discrepancy_note, handover_id),
+            ).rowcount
+            if updated != 1:
+                flash("This handover was reviewed by another doctor.", "warning")
+                return redirect(url_for("doctor_portal"))
+            audit_action = "DISPUTED_HANDOVER_LOGGED"
+        else:
+            flash("Select confirm or flag for this handover.", "error")
+            return redirect(url_for("doctor_portal"))
+        append_audit_log(
+            conn,
+            handover["health_id"],
+            f"{audit_action} by {doctor['doctor_name']} ({doctor['hospital_name']}; "
+            f"doctor_id={doctor['doctor_id']}; "
+            f"specialization={doctor['specialization']}); "
+            f"handover_id={handover_id}"
+            + (
+                f"; discrepancy_note_sha256="
+                f"{hashlib.sha256(discrepancy_note.encode('utf-8')).hexdigest()}"
+                if decision == "flag"
+                else ""
+            ),
+        )
+    flash("Handover review recorded.", "success")
+    return redirect(url_for("doctor_portal"))
 
 
 @app.route("/api/extract", methods=["POST"])
@@ -1237,10 +1989,18 @@ def api_care_guide():
             (active_id,),
         ).fetchone()
 
-    conditions = str(patient_row["conditions"] or "").strip()
-    medications = str(patient_row["medications"] or "").strip()
-    report_title = str(latest_report["report_title"] or "").strip() if latest_report else ""
-    report_summary = str(latest_report["ai_summary"] or "").strip() if latest_report else ""
+    conditions = decrypt_field(str(patient_row["conditions"] or "")).strip()
+    medications = decrypt_field(str(patient_row["medications"] or "")).strip()
+    report_title = (
+        decrypt_field(str(latest_report["report_title"] or "")).strip()
+        if latest_report
+        else ""
+    )
+    report_summary = (
+        decrypt_field(str(latest_report["ai_summary"] or "")).strip()
+        if latest_report
+        else ""
+    )
     if auto_detect or not issue:
         issue = " ".join(
             value for value in (report_title, conditions, medications) if value
@@ -1287,53 +2047,252 @@ def api_care_guide():
     return jsonify(response_payload)
 
 
-@app.route("/emergency/<health_id>", methods=["GET", "POST"])
+def _webauthn_settings() -> Tuple[str, str]:
+    origin = os.getenv("WEBAUTHN_ORIGIN", "").strip() or request.host_url.rstrip("/")
+    parsed_origin = urlparse(origin)
+    rp_id = os.getenv("WEBAUTHN_RP_ID", "").strip() or (
+        parsed_origin.hostname or ""
+    )
+    if not rp_id:
+        raise ValueError("WebAuthn relying-party ID is unavailable.")
+    return origin, rp_id
+
+
+def _append_handover(
+    conn: DatabaseConnection,
+    health_id: str,
+    responder_name: str,
+    responder_phone: str,
+    responder_relation: str,
+    responder_id_ref: str,
+    biometric_method: str,
+    biometric_token_hash: str,
+    recorded_at: str,
+) -> None:
+    conn.lock_table_for_append("emergency_handovers")
+    last_row = conn.execute(
+        "SELECT record_hash FROM emergency_handovers ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    previous_hash = last_row["record_hash"] if last_row and last_row["record_hash"] else "GENESIS"
+    record_hash = _handover_record_hash(
+        previous_hash,
+        health_id,
+        responder_name,
+        responder_phone,
+        responder_relation,
+        biometric_method,
+        biometric_token_hash,
+        recorded_at,
+    )
+    conn.execute(
+        """
+        INSERT INTO emergency_handovers (
+            health_id, responder_name, responder_phone, responder_relation,
+            responder_id_ref, biometric_method, biometric_token_hash,
+            prev_hash, record_hash, recorded_at, charge_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_CONFIRMATION')
+        """,
+        (
+            health_id, responder_name, responder_phone, responder_relation,
+            responder_id_ref, biometric_method, biometric_token_hash,
+            previous_hash, record_hash, recorded_at,
+        ),
+    )
+
+
+@app.route("/emergency/<health_id>/webauthn-options", methods=["POST"])
+def emergency_webauthn_options(health_id: str):
+    normalized_id = (health_id or "").strip().upper()
+    with get_db_connection() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM patients WHERE health_id = ?", (normalized_id,)
+        ).fetchone()
+    if exists is None:
+        abort(404)
+    try:
+        from webauthn import generate_registration_options
+        from webauthn.helpers import options_to_json
+        from webauthn.helpers.structs import (
+            AuthenticatorAttachment,
+            AuthenticatorSelectionCriteria,
+            UserVerificationRequirement,
+        )
+
+        origin, rp_id = _webauthn_settings()
+        registration_options = generate_registration_options(
+            rp_id=rp_id,
+            rp_name="SASTRA Health Emergency Check-In",
+            user_id=hashlib.sha256(normalized_id.encode("utf-8")).digest()[:16],
+            user_name="emergency-responder",
+            user_display_name="Emergency Responder",
+            authenticator_selection=AuthenticatorSelectionCriteria(
+                authenticator_attachment=AuthenticatorAttachment.PLATFORM,
+                user_verification=UserVerificationRequirement.REQUIRED,
+            ),
+        )
+    except (ImportError, ValueError) as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    challenge = registration_options.challenge
+    fallback_nonce = secrets.token_urlsafe(32)
+    session["responder_challenge"] = base64.urlsafe_b64encode(challenge).decode("ascii").rstrip("=")
+    session["responder_challenge_health_id"] = normalized_id
+    session["responder_fallback_nonce"] = fallback_nonce
+    session["responder_webauthn_origin"] = origin
+    session["responder_webauthn_rp_id"] = rp_id
+    return jsonify({
+        "status": "success",
+        "options": json.loads(options_to_json(registration_options)),
+        "fallback_nonce": fallback_nonce,
+    })
+
+
+@app.route("/emergency/<health_id>/checkin", methods=["POST"])
+def emergency_responder_checkin(health_id: str):
+    normalized_id = (health_id or "").strip().upper()
+    responder_name = (request.form.get("responder_name") or "").strip()
+    responder_phone = (request.form.get("responder_phone") or "").strip()
+    responder_relation = (request.form.get("responder_relation") or "").strip()
+    responder_id_ref = (request.form.get("responder_id_ref") or "").strip()
+    biometric_method = (request.form.get("biometric_method") or "").strip()
+    relation_options = {
+        "Bystander", "Ambulance / 108 Staff", "Police", "Colleague",
+        "Family Friend", "Family",
+    }
+    if (
+        not responder_name or len(responder_name) > 120
+        or not responder_phone or len(responder_phone) > 32
+        or responder_relation not in relation_options
+        or len(responder_id_ref) > 4
+    ):
+        flash("Complete the responder name, mobile number, role, and valid ID digits.", "error")
+        return redirect(url_for("emergency_view", health_id=normalized_id))
+
+    challenge_health_id = session.get("responder_challenge_health_id")
+    biometric_token_hash = ""
+    if challenge_health_id != normalized_id:
+        flash("Complete the verification step before check-in.", "error")
+        return redirect(url_for("emergency_view", health_id=normalized_id))
+
+    if biometric_method == "WebAuthn Fingerprint":
+        try:
+            from webauthn import verify_registration_response
+            from webauthn.helpers.exceptions import InvalidRegistrationResponse
+
+            challenge_text = session.get("responder_challenge", "")
+            challenge_bytes = base64.urlsafe_b64decode(
+                challenge_text + "=" * (-len(challenge_text) % 4)
+            )
+            credential = json.loads(request.form.get("webauthn_credential") or "{}")
+            verification = verify_registration_response(
+                credential=credential,
+                expected_challenge=challenge_bytes,
+                expected_rp_id=session.get("responder_webauthn_rp_id"),
+                expected_origin=session.get("responder_webauthn_origin"),
+                require_user_verification=True,
+            )
+            if not verification.verified:
+                raise ValueError("Platform user verification did not succeed.")
+            attestation = credential.get("response", {}).get("attestationObject", "")
+            biometric_token_hash = hashlib.sha256(
+                base64.urlsafe_b64decode(attestation + "=" * (-len(attestation) % 4))
+            ).hexdigest()
+        except ImportError:
+            flash("WebAuthn verification is unavailable. Use the clearly marked fallback.", "error")
+            return redirect(url_for("emergency_view", health_id=normalized_id))
+        except (
+            InvalidRegistrationResponse,
+            KeyError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ):
+            flash("WebAuthn verification failed. Try again or use the clearly marked fallback.", "error")
+            return redirect(url_for("emergency_view", health_id=normalized_id))
+    elif biometric_method == "Device Biometric Fallback":
+        fallback_nonce = session.get("responder_fallback_nonce", "")
+        supplied_hash = (request.form.get("biometric_token_hash") or "").strip().lower()
+        expected_hash = hashlib.sha256(fallback_nonce.encode("utf-8")).hexdigest()
+        if not fallback_nonce or not hmac.compare_digest(supplied_hash, expected_hash):
+            flash("Hold-to-confirm fallback did not complete. Please try again.", "error")
+            return redirect(url_for("emergency_view", health_id=normalized_id))
+        biometric_token_hash = expected_hash
+    else:
+        flash("Complete platform verification or the timed fallback.", "error")
+        return redirect(url_for("emergency_view", health_id=normalized_id))
+
+    recorded_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    encrypted_name = encrypt_field(responder_name)
+    encrypted_phone = encrypt_field(responder_phone)
+    encrypted_id_ref = encrypt_field(responder_id_ref) if responder_id_ref else ""
+    with get_db_connection() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM patients WHERE health_id = ?", (normalized_id,)
+        ).fetchone()
+        if exists is None:
+            abort(404)
+        _append_handover(
+            conn,
+            normalized_id,
+            encrypted_name,
+            encrypted_phone,
+            responder_relation,
+            encrypted_id_ref,
+            biometric_method,
+            biometric_token_hash,
+            recorded_at,
+        )
+        append_audit_log(conn, normalized_id, "Emergency Responder Check-In")
+
+    session[f"responder_verified_{normalized_id}"] = True
+    session[f"responder_verified_at_{normalized_id}"] = time.time()
+    for key in (
+        "responder_challenge",
+        "responder_challenge_health_id",
+        "responder_fallback_nonce",
+        "responder_webauthn_origin",
+        "responder_webauthn_rp_id",
+    ):
+        session.pop(key, None)
+    flash("Responder check-in recorded. A duty doctor must confirm the handover.", "success")
+    return redirect(url_for("emergency_view", health_id=normalized_id))
+
+
+@app.route("/emergency/<health_id>", methods=["GET"])
 def emergency_view(health_id: str):
-    """Zero-login 5-second paramedic responder view with audit logging & Tier 2 PIN unlock."""
+    """Expose Tier-1 emergency data, gating interactive actions behind responder check-in."""
     normalized_id = (health_id or "").strip().upper()
     with get_db_connection() as conn:
         row = conn.execute(
-            "SELECT * FROM patients WHERE health_id = ?", (normalized_id,)
+            """
+            SELECT health_id, full_name, blood_group, allergies, contact_name,
+                   contact_phone
+            FROM patients WHERE health_id = ?
+            """,
+            (normalized_id,),
         ).fetchone()
         if row is None:
             abort(404, description="Emergency Medical Profile not found.")
-
-        if request.method == "GET":
-            accessed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            conn.execute(
-                "INSERT INTO audit_logs (health_id, accessor_role, accessed_at) VALUES (?, ?, ?)",
-                (normalized_id, "Emergency QR Scan", accessed_at),
-            )
-            conn.commit()
+        append_audit_log(conn, normalized_id, "Emergency QR Scan")
 
     profile = _hydrate_patient(row)
-    unlocked = False
-    pin_error = None
-
-    if request.method == "POST":
-        entered_pin = (request.form.get("pin_code") or "").strip()
-        stored_pin = (profile.get("pin_code") or "").strip()
-        if stored_pin and check_password_hash(stored_pin, entered_pin):
-            unlocked = True
-            with get_db_connection() as conn:
-                conn.execute(
-                    "INSERT INTO audit_logs (health_id, accessor_role, accessed_at) VALUES (?, ?, ?)",
-                    (
-                        normalized_id,
-                        "Emergency QR (Tier 2 PIN Unlocked)",
-                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    ),
-                )
-                conn.commit()
-        else:
-            pin_error = "Invalid Doctor PIN. Tier 2 medications & conditions remain locked."
+    verified_at = session.get(f"responder_verified_at_{normalized_id}", 0)
+    responder_verified = (
+        session.get(f"responder_verified_{normalized_id}") is True
+        and isinstance(verified_at, (int, float))
+        and time.time() - verified_at <= 1800
+    )
+    if not responder_verified:
+        session.pop(f"responder_verified_{normalized_id}", None)
+        session.pop(f"responder_verified_at_{normalized_id}", None)
+    profile["alerts_list"] = _life_saving_alerts(profile)
+    profile["sos_sms"] = ""
 
     return render_template(
         "responder.html",
         profile=profile,
         alerts=profile.get("alerts_list", []),
-        unlocked=unlocked,
-        pin_error=pin_error,
+        responder_verified=responder_verified,
     )
 
 
@@ -1349,6 +2308,7 @@ def admin_view():
             ("family_links", "family_links"),
             ("reports", "medical_reports"),
             ("audit_logs", "audit_logs"),
+            ("handovers", "emergency_handovers"),
         ):
             count_row = conn.execute(
                 f"SELECT COUNT(*) AS total FROM {table_name}"
@@ -1366,17 +2326,24 @@ def admin_view():
                 """
             ).fetchall()
         ]
-        patients = [
-            dict(row)
-            for row in conn.execute(
+        patients = []
+        patient_rows = conn.execute(
                 """
-                SELECT health_id, full_name, blood_group, allergies,
-                       contact_name, contact_phone
+                SELECT health_id
                 FROM patients
                 ORDER BY health_id
                 """
             ).fetchall()
-        ]
+        for row in patient_rows:
+            patients.append({
+                "health_id": "MEDI-****",
+                "full_name": "[PRIVATE]",
+                "blood_group": "[PRIVATE]",
+                "allergies": "[ENCRYPTED / PRIVATE]",
+                "contact_name": "[PRIVATE]",
+                "contact_phone": "[PRIVATE]",
+                "qr_src": None,
+            })
         family_links = [
             dict(row)
             for row in conn.execute(
@@ -1387,33 +2354,76 @@ def admin_view():
                 """
             ).fetchall()
         ]
-        reports = _prepare_report_rows(
-            conn.execute(
+        reports = []
+        report_rows = conn.execute(
                 """
-                SELECT id, health_id, report_title, image_path, ai_summary, uploaded_at
+                SELECT id, health_id, image_path, ai_summary, uploaded_at
                 FROM medical_reports
                 ORDER BY id DESC
                 """
             ).fetchall()
-        )
-        audit_logs = [
-            dict(row)
-            for row in conn.execute(
+        for row in report_rows:
+            reports.append({
+                "id": row["id"],
+                "health_id": "MEDI-****",
+                "report_title": "[ENCRYPTED]",
+                "image_src": None,
+                "ai_summary": "[ENCRYPTED]",
+                "uploaded_at": row["uploaded_at"],
+                "wrapped_key_present": (
+                    has_wrapped_key(row["image_path"])
+                    and has_wrapped_key(row["ai_summary"])
+                ),
+            })
+        audit_logs = []
+        audit_rows = conn.execute(
                 """
-                SELECT id, health_id, accessor_role, accessed_at
+                SELECT id, health_id, accessor_role, accessed_at, prev_hash, record_hash
                 FROM audit_logs
                 ORDER BY id DESC
                 LIMIT 50
                 """
             ).fetchall()
+        for row in audit_rows:
+            role = str(row["accessor_role"])
+            override_recorded = "; Emergency Override Reason:" in role
+            if override_recorded:
+                role = role.split("; Emergency Override Reason:", 1)[0]
+                role += " [OVERRIDE RECORDED]"
+            audit_logs.append({
+                "id": row["id"],
+                "health_id": "MEDI-****",
+                "accessor_role": role,
+                "accessed_at": row["accessed_at"],
+                "prev_hash": str(row["prev_hash"])[:12],
+                "record_hash": str(row["record_hash"])[:12],
+            })
+        handover_rows = conn.execute(
+            """
+            SELECT id, responder_id_ref, biometric_method, biometric_token_hash,
+                   recorded_at, charge_status, record_hash
+            FROM emergency_handovers
+            ORDER BY id DESC
+            LIMIT 100
+            """
+        ).fetchall()
+        handovers = [
+            {
+                "id": row["id"],
+                "health_id": "MEDI-****",
+                "responder_id_ref": (
+                    "[ENCRYPTED]" if row["responder_id_ref"] else "[NOT PROVIDED]"
+                ),
+                "biometric_method": row["biometric_method"],
+                "biometric_token_hash_prefix": str(row["biometric_token_hash"])[:12],
+                "recorded_at": row["recorded_at"],
+                "charge_status": row["charge_status"],
+                "record_hash": str(row["record_hash"])[:12],
+            }
+            for row in handover_rows
         ]
-
-    base_url = request.host_url.rstrip("/")
-    for patient in patients:
-        ensure_qr_image(
-            patient["health_id"],
-            f"{base_url}/emergency/{patient['health_id']}",
-        )
+        ledger_integrity_verified = verify_ledger_integrity(conn)
+        handover_integrity_verified = verify_handover_integrity(conn)
 
     return render_template(
         "admin_view.html",
@@ -1423,6 +2433,9 @@ def admin_view():
         family_links=family_links,
         reports=reports,
         audit_logs=audit_logs,
+        handovers=handovers,
+        ledger_integrity_verified=ledger_integrity_verified,
+        handover_integrity_verified=handover_integrity_verified,
     )
 
 

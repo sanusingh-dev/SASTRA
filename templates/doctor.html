@@ -99,8 +99,6 @@
 
       <form id="doctorLookupForm" method="POST" action="{{ url_for('doctor_portal') }}" class="space-y-5">
         <input type="hidden" name="action" value="lookup" />
-        <input type="hidden" id="docBioFlag" name="biometric_verified" value="0" />
-        <input type="hidden" id="docVerifyMethod" name="verification_method" value="Patient PIN" />
 
         <div>
           <label for="docHealthId" class="block text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5">
@@ -119,8 +117,26 @@
           />
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block text-xs font-bold uppercase tracking-wider text-sky-300">
+            <span data-en="Visit mode" data-hi="मुलाक़ात का प्रकार">Visit mode</span>
+            <select name="visit_mode" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-3 py-3 text-sm text-white">
+              <option value="OPD" {% if visit_mode == 'OPD' %}selected{% endif %}>OPD</option>
+              <option value="EMERGENCY" {% if visit_mode == 'EMERGENCY' %}selected{% endif %}>Emergency</option>
+            </select>
+          </label>
+          <label class="block text-xs font-bold uppercase tracking-wider text-sky-300">
+            <span data-en="Clinical access scope" data-hi="चिकित्सीय पहुँच का दायरा">Clinical access scope</span>
+            <select name="clinical_scope" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-3 py-3 text-sm text-white">
+              {% for scope in ['General', 'Cardiology', 'Respiratory', 'Orthopedics', 'Neurology', 'Endocrinology', 'Other'] %}
+                <option value="{{ scope }}" {% if clinical_scope == scope %}selected{% endif %}>{{ scope }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
         <div>
-          <label for="patientPin" class="block text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5" data-en="Or verify with patient PIN" data-hi="या मरीज़ के PIN से पुष्टि करें">Or verify with patient PIN</label>
+          <label for="patientPin" class="block text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5" data-en="Patient consent PIN (Emergency may use confirmed handover)" data-hi="मरीज़ की सहमति PIN (आपातकाल में पुष्टि किया हैंडओवर)">Patient consent PIN (Emergency may use confirmed handover)</label>
           <div class="relative">
             <input id="patientPin" name="patient_pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter patient's PIN" data-en-placeholder="Enter patient's PIN" data-hi-placeholder="मरीज़ का PIN दर्ज करें" class="w-full rounded-xl bg-[#040b16] border border-sky-800/80 focus:border-sky-400 focus:outline-none px-4 py-3 pr-12 text-white placeholder-slate-500" />
             <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-r-xl" type="button" aria-label="Show PIN" aria-pressed="false">
@@ -128,58 +144,75 @@
               <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17 17 0 0 1-3.1 3.7M6.2 6.2C3.7 7.8 2.25 12 2.25 12s3.5 6 9.75 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
             </button>
           </div>
-          <button type="submit" class="mt-2 w-full px-5 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition" data-en="Verify PIN and view record" data-hi="PIN की पुष्टि करके रिकॉर्ड देखें">Verify PIN and view record</button>
+          <button type="submit" class="mt-2 w-full px-5 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition" data-en="Unlock scoped record" data-hi="सीमित रिकॉर्ड खोलें">Unlock scoped record</button>
         </div>
 
-        <!-- Animated Thumbprint Scanner Box -->
-        <div class="bg-[#040b16] border border-sky-900/80 rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5">
-          <div id="scannerPad" class="relative w-24 h-24 rounded-2xl bg-sky-950/50 border-2 border-sky-600/60 flex items-center justify-center overflow-hidden shrink-0">
-            <!-- Scanning Laser Beam (shown during scan) -->
-            <div id="scanBeam" class="hidden absolute inset-x-1 h-1 bg-cyan-400 shadow-[0_0_14px_#22d3ee] rounded-full scan-beam"></div>
-            <!-- SVG Fingerprint Icon -->
-            <svg id="fingerprintSvg" class="w-14 h-14 text-sky-400 transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
-              <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
-              <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
-              <path d="M2 12a10 10 0 0 1 18-6" />
-              <path d="M2 16h.01" />
-              <path d="M21.8 16c.2-2 .131-5.354 0-6" />
-              <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
-              <path d="M8.65 22c.21-.66.45-1.32.57-2" />
-              <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
-            </svg>
-          </div>
-
-          <div class="flex-1 space-y-2.5 text-center sm:text-left">
-            <div>
-              <div class="text-sm font-bold text-white" id="scannerTitle" data-en="Device verification" data-hi="डिवाइस से पहचान की पुष्टि">Device verification</div>
-              <p class="text-xs text-slate-400 mt-0.5" id="scannerSubtitle" data-en="This demo simulates identity verification and does not read or store biometric data." data-hi="इस डेमो में पहचान की पुष्टि केवल अनुकरण है; बायोमेट्रिक जानकारी पढ़ी या सहेजी नहीं जाती।">
-                This demo simulates identity verification and does not read or store biometric data.
-              </p>
-            </div>
-            <button
-              type="button"
-              id="verifyThumbBtn"
-              class="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition"
-            >
-              <span data-en="Verify and view patient record" data-hi="पुष्टि करके मरीज़ का रिकॉर्ड देखें">Verify and view patient record</span>
-            </button>
-          </div>
-        </div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+          <span data-en="Emergency Override Reason (required if specialization is unrelated)" data-hi="आपातकालीन ओवरराइड कारण (विशेषज्ञता असंबंधित होने पर आवश्यक)">Emergency Override Reason (required if specialization is unrelated)</span>
+          <textarea name="emergency_override_reason" maxlength="500" rows="2" class="mt-1 w-full rounded-xl bg-[#040b16] border border-amber-800 px-3 py-2.5 text-sm text-white"></textarea>
+        </label>
       </form>
     </section>
 
+    {% if pending_handovers %}
+      <section class="max-w-4xl mx-auto rounded-2xl border border-amber-700 bg-amber-950/60 p-5 space-y-4">
+        <h2 class="text-lg font-black text-amber-100" data-en="Pending Emergency Handovers" data-hi="लंबित आपातकालीन हैंडओवर">Pending Emergency Handovers</h2>
+        {% for handover in pending_handovers %}
+          <article class="rounded-xl border border-amber-800 bg-[#040b16] p-4">
+            <p class="font-bold text-white">{{ handover.responder_name }} · {{ handover.responder_relation }}</p>
+            <p class="mt-1 text-sm text-slate-300">{{ handover.responder_phone }} · {{ handover.biometric_method }} · {{ handover.recorded_at }}</p>
+            <div class="mt-3 flex flex-wrap gap-3">
+              <form method="POST" action="{{ url_for('verify_emergency_handover', handover_id=handover.id) }}">
+                <input type="hidden" name="decision" value="confirm" />
+                <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white" data-en="Confirm details given" data-hi="दिए गए विवरण की पुष्टि करें">Confirm details given</button>
+              </form>
+              <form method="POST" action="{{ url_for('verify_emergency_handover', handover_id=handover.id) }}" class="flex flex-1 flex-col gap-2 sm:flex-row">
+                <input type="hidden" name="decision" value="flag" />
+                <input name="discrepancy_note" required maxlength="500" placeholder="Discrepancy note for police/legal record" data-en-placeholder="Discrepancy note for police/legal record" data-hi-placeholder="पुलिस / कानूनी रिकॉर्ड के लिए अंतर का विवरण" class="min-w-0 flex-1 rounded-lg border border-red-800 bg-black px-3 py-2 text-sm text-white" />
+                <button type="submit" class="rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white" data-en="Flag mismatch" data-hi="अंतर दर्ज करें">Flag mismatch</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if handover_token_once %}
+      <section class="max-w-4xl mx-auto rounded-xl border border-emerald-700 bg-emerald-950/60 p-4">
+        <p class="text-sm font-bold text-emerald-100" data-en="One-time handover token — share securely with the responder. It is not stored in the database." data-hi="एक बार का हैंडओवर टोकन — इसे मददगार के साथ सुरक्षित साझा करें। यह डेटाबेस में संग्रहीत नहीं है।">One-time handover token — share securely with the responder. It is not stored in the database.</p>
+        <p class="mt-2 break-all font-mono text-lg text-white">{{ handover_token_once }}</p>
+      </section>
+    {% endif %}
+
     {% if patient %}
       <!-- VERIFIED CLINICAL RECORD -->
-      <section class="space-y-6">
+      <section class="sensitive-clinical-data space-y-6">
         <!-- Verification Banner -->
         <div class="bg-emerald-950/60 border border-emerald-600/70 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-emerald-200">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-            <span data-en="Verification completed (demo: {{ verified_method }}) • Access recorded" data-hi="पुष्टि पूरी (डेमो: {{ verified_method }}) • पहुँच दर्ज की गई">Verification completed (demo: {{ verified_method }}) • Access recorded</span>
+            <span data-en="Verification completed ({{ verified_method }}) • Access recorded" data-hi="पुष्टि पूरी ({{ verified_method }}) • पहुँच दर्ज की गई">Verification completed ({{ verified_method }}) • Access recorded</span>
           </div>
           <span class="font-mono text-xs font-bold text-emerald-300">{{ patient.health_id }}</span>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <span class="rounded-full border border-sky-700 bg-sky-950 px-3 py-1.5 text-xs font-bold text-sky-200" data-en="Encrypted at Rest (Fernet)" data-hi="Fernet से एन्क्रिप्टेड">Encrypted at Rest (Fernet)</span>
+            <span class="rounded-full border px-3 py-1.5 text-xs font-bold {% if ledger_integrity_verified %}border-emerald-700 bg-emerald-950 text-emerald-200{% else %}border-red-700 bg-red-950 text-red-200{% endif %}">
+              {% if ledger_integrity_verified %}<span data-en="SHA-256 Chain Verified" data-hi="SHA-256 चेन सत्यापित">SHA-256 Chain Verified</span>{% else %}<span data-en="Tamper Detected" data-hi="छेड़छाड़ का पता चला">Tamper Detected</span>{% endif %}
+            </span>
+            <span class="rounded-full border border-violet-700 bg-violet-950 px-3 py-1.5 text-xs font-bold text-violet-200">{{ visit_mode }} Scope</span>
+          </div>
+          <form id="closeDoctorVisitForm" method="POST" action="{{ url_for('close_doctor_visit') }}">
+            <button type="submit" class="rounded-lg bg-red-700 px-4 py-2 text-xs font-bold text-white" data-en="Close Visit &amp; Clear Data" data-hi="मुलाक़ात बंद करें और डेटा हटाएँ">Close Visit &amp; Clear Data</button>
+          </form>
+        </div>
+        {% if grant_expires_at %}
+          <p id="visitGrantExpiry" class="text-xs text-amber-300" data-expiry="{{ grant_expires_at }}" data-en="This clinical view expires automatically after 10 minutes." data-hi="यह चिकित्सीय दृश्य 10 मिनट बाद स्वतः समाप्त हो जाएगा।">This clinical view expires automatically after 10 minutes.</p>
+        {% endif %}
+        {% if visit_mode == 'OPD' %}
+          <p class="rounded-xl border border-sky-800 bg-sky-950/50 px-4 py-3 text-sm text-sky-100" data-en="OPD Scope Active — Non-OPD records remain encrypted." data-hi="OPD दायरा सक्रिय — अन्य रिकॉर्ड एन्क्रिप्टेड रहेंगे।">OPD Scope Active — Non-OPD records remain encrypted.</p>
+        {% endif %}
 
         <!-- Patient Overview + Full History -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -233,6 +266,7 @@
                 <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">{{ patient.medications }}</p>
               </div>
 
+              {% if visit_mode == 'EMERGENCY' %}
               <div class="bg-[#040b16] border border-sky-900/70 rounded-xl p-4">
                 <div class="text-xs font-bold uppercase tracking-wider text-cyan-400 mb-1.5" data-en="Medical conditions and diagnoses" data-hi="स्वास्थ्य समस्याएँ और निदान">Medical conditions and diagnoses</div>
                 <p class="text-sm text-slate-100 whitespace-pre-line leading-relaxed">{{ patient.conditions }}</p>
@@ -242,16 +276,26 @@
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5" data-en="Hindi health summary" data-hi="हिंदी स्वास्थ्य सारांश">Hindi health summary</div>
                 <p class="text-sm text-slate-200 leading-relaxed">{{ patient.hindi_summary }}</p>
               </div>
+              {% endif %}
             </div>
           </div>
         </div>
+
+        {% if visit_mode == 'EMERGENCY' and handover_records %}
+          <section class="rounded-2xl border border-amber-800 bg-amber-950/50 p-5 space-y-3">
+            <h3 class="font-bold text-amber-100" data-en="Confirmed emergency handovers" data-hi="पुष्टि किए गए आपातकालीन हैंडओवर">Confirmed emergency handovers</h3>
+            {% for handover in handover_records %}
+              <p class="text-sm text-slate-200">{{ handover.responder_name }} · {{ handover.responder_relation }} · {{ handover.biometric_method }} · {{ handover.recorded_at }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
 
         <!-- Medical Report Image Gallery with Click-to-Zoom -->
         <section class="bg-[#08152b] border border-sky-800/60 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h3 class="text-lg font-bold text-white"><span data-en="Patient reports" data-hi="मरीज़ की रिपोर्ट">Patient reports</span> ({{ reports|length }})</h3>
-              <p class="text-xs text-slate-400" data-en="Select a report or prescription to view it." data-hi="रिपोर्ट या नुस्खा देखने के लिए चुनें।">Select a report or prescription to view it.</p>
+              <h3 class="text-lg font-bold text-white"><span data-en="{% if visit_mode == 'OPD' %}Latest report summary{% else %}Patient reports{% endif %}" data-hi="{% if visit_mode == 'OPD' %}नवीनतम रिपोर्ट सारांश{% else %}मरीज़ की रिपोर्ट{% endif %}">{% if visit_mode == 'OPD' %}Latest report summary{% else %}Patient reports{% endif %}</span> ({{ reports|length }})</h3>
+              <p class="text-xs text-slate-400" data-en="{% if visit_mode == 'OPD' %}Only the latest summary is decrypted for OPD.{% else %}Select a report or prescription to view it.{% endif %}" data-hi="{% if visit_mode == 'OPD' %}OPD के लिए केवल नवीनतम सारांश डिक्रिप्ट किया जाता है।{% else %}रिपोर्ट देखने के लिए चुनें।{% endif %}">{% if visit_mode == 'OPD' %}Only the latest summary is decrypted for OPD.{% else %}Select a report or prescription to view it.{% endif %}</p>
             </div>
           </div>
 
@@ -260,6 +304,7 @@
               {% for rep in reports %}
                 <article class="bg-[#040b16] border border-sky-900/70 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg">
                   <div>
+                    {% if rep.image_src %}
                     <button
                       type="button"
                       class="doc-zoom-btn block w-full h-52 bg-black overflow-hidden relative group"
@@ -277,6 +322,7 @@
                                   🔍 View report
                       </span>
                     </button>
+                    {% endif %}
 
                     <div class="p-4 space-y-2">
                       <div class="flex items-start justify-between gap-2">
@@ -383,8 +429,8 @@
   <script>
     {% if patient %}
     const doctorSpeechSummary = {
-      en: {{ ("Patient " ~ patient.full_name ~ ". Blood group " ~ patient.blood_group ~ ". Allergies: " ~ (patient.allergies or "none reported") ~ ". Current medicines: " ~ (patient.medications or "none reported") ~ ". Medical conditions: " ~ (patient.conditions or "none reported") ~ ".") | tojson }},
-      hi: {{ patient.hindi_summary | tojson }}
+      en: {{ ("Patient " ~ patient.full_name ~ ". Blood group " ~ patient.blood_group ~ ". Allergies: " ~ (patient.allergies or "none reported") ~ ". Current medicines: " ~ (patient.medications or "none reported") ~ (". Medical conditions: " ~ (patient.conditions or "none reported") if visit_mode == 'EMERGENCY' else ". OPD Scope Active — Non-OPD records remain encrypted.") ~ ".") | tojson }},
+      hi: {{ (patient.hindi_summary or "OPD दायरा सक्रिय — अन्य रिकॉर्ड एन्क्रिप्टेड रहेंगे।") | tojson }}
     };
     const doctorListenBtn = document.getElementById("doctorListenBtn");
     const doctorSpeechStatus = document.getElementById("doctorSpeechStatus");
@@ -450,67 +496,6 @@
     doctorSpeechLabel();
     {% endif %}
 
-    // Biometric / WebAuthn + Animated Thumbprint Scanner
-    const verifyThumbBtn = document.getElementById("verifyThumbBtn");
-    const docHealthId = document.getElementById("docHealthId");
-    const docBioFlag = document.getElementById("docBioFlag");
-    const docVerifyMethod = document.getElementById("docVerifyMethod");
-    const scanBeam = document.getElementById("scanBeam");
-    const fingerprintSvg = document.getElementById("fingerprintSvg");
-    const scannerPad = document.getElementById("scannerPad");
-    const scannerTitle = document.getElementById("scannerTitle");
-    const scannerSubtitle = document.getElementById("scannerSubtitle");
-    const doctorLookupForm = document.getElementById("doctorLookupForm");
-
-    if (verifyThumbBtn) verifyThumbBtn.addEventListener("click", async () => {
-      const idVal = docHealthId.value.trim();
-      const isHindi = window.getAppLanguage && window.getAppLanguage() === "hi";
-      if (!idVal) {
-        scannerTitle.textContent = isHindi ? "मरीज़ की हेल्थ ID दर्ज करें" : "Patient Health ID required";
-        scannerTitle.className = "text-sm font-bold text-red-400";
-        docHealthId.focus();
-        return;
-      }
-
-      verifyThumbBtn.disabled = true;
-      verifyThumbBtn.textContent = isHindi ? "डेमो पुष्टि जारी है..." : "Completing demo verification...";
-      scanBeam.classList.remove("hidden");
-      fingerprintSvg.classList.remove("text-sky-400");
-      fingerprintSvg.classList.add("text-cyan-300", "animate-pulse");
-      scannerPad.classList.add("border-cyan-400", "shadow-[0_0_20px_rgba(34,211,238,0.35)]");
-      scannerTitle.textContent = isHindi ? "डेमो पुष्टि जारी है..." : "Completing demo verification...";
-      scannerTitle.className = "text-sm font-bold text-cyan-300";
-
-      let method = "Demo Verification";
-      try {
-        if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
-          const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-          if (available) {
-            method = "Demo Verification (device authenticator available)";
-          }
-        }
-      } catch (_) {}
-
-      setTimeout(() => {
-        scanBeam.classList.add("hidden");
-        fingerprintSvg.classList.remove("text-cyan-300", "animate-pulse");
-        fingerprintSvg.classList.add("text-emerald-400");
-        scannerPad.classList.remove("border-cyan-400");
-        scannerPad.classList.add("border-emerald-400");
-        scannerTitle.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-          ? "डेमो पुष्टि पूरी ✓"
-          : "Demo verification complete ✓";
-        scannerTitle.className = "text-sm font-bold text-emerald-300";
-        scannerSubtitle.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-          ? `डेमो पुष्टि (${method}) के बाद रिकॉर्ड खोला जा रहा है...`
-          : `Opening record after demo verification (${method})...`;
-
-        docBioFlag.value = "1";
-        docVerifyMethod.value = method;
-        doctorLookupForm.submit();
-      }, 1300);
-    });
-
     // Click-to-Zoom Lightbox Modal
     const docZoomModal = document.getElementById("docZoomModal");
     const closeDocZoom = document.getElementById("closeDocZoom");
@@ -524,10 +509,26 @@
       });
     });
 
-    closeDocZoom.addEventListener("click", () => docZoomModal.classList.add("hidden"));
-    docZoomModal.addEventListener("click", (e) => {
-      if (e.target === docZoomModal) docZoomModal.classList.add("hidden");
-    });
+    if (docZoomModal && closeDocZoom) {
+      closeDocZoom.addEventListener("click", () => docZoomModal.classList.add("hidden"));
+      docZoomModal.addEventListener("click", (e) => {
+        if (e.target === docZoomModal) docZoomModal.classList.add("hidden");
+      });
+    }
+
+    const visitExpiry = document.getElementById("visitGrantExpiry");
+    const closeVisitForm = document.getElementById("closeDoctorVisitForm");
+    if (visitExpiry && closeVisitForm) {
+      const expiryMs = Number(visitExpiry.dataset.expiry) * 1000;
+      const delay = Math.max(0, expiryMs - Date.now());
+      window.setTimeout(() => {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+        document.querySelectorAll(".sensitive-clinical-data").forEach((section) => {
+          section.textContent = "Clinical visit expired. Decrypted data has been cleared.";
+        });
+        closeVisitForm.requestSubmit();
+      }, delay);
+    }
   </script>
 </body>
 </html>

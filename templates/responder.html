@@ -54,6 +54,10 @@
   </header>
 
   <main class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-28 sm:pb-12">
+    {% if not responder_verified %}
+      <a href="tel:108" class="mb-4 flex min-h-14 items-center justify-center rounded-xl border-2 border-white bg-red-700 px-4 py-3 text-center text-base font-black text-white shadow-xl" data-en="🚑 Call 108 Ambulance" data-hi="🚑 108 एम्बुलेंस कॉल करें">🚑 Call 108 Ambulance</a>
+    {% endif %}
+    {% if responder_verified %}
     <section class="mb-6 space-y-3" aria-labelledby="emergencyActionsHeading">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <h2 id="emergencyActionsHeading" class="text-lg sm:text-xl font-black uppercase tracking-wide text-white" data-en="Emergency actions" data-hi="आपातकालीन सहायता">Emergency actions</h2>
@@ -95,6 +99,7 @@
         </p>
       {% endif %}
     </section>
+    {% endif %}
 
     <div class="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
       <div class="space-y-5 lg:col-span-7">
@@ -146,67 +151,43 @@
       {% endif %}
     </section>
 
-    <!-- Private medical records -->
-    <section class="bg-neutral-950 border-2 border-white rounded-2xl p-4 sm:p-5 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <h2 class="text-base sm:text-lg font-black uppercase tracking-wide text-white">
-          <span data-en="Doctor PIN &amp; private records" data-hi="डॉक्टर PIN और निजी रिकॉर्ड">Doctor PIN &amp; private records</span>
-        </h2>
-        {% if unlocked %}
-          <span class="self-start text-[11px] font-black px-2.5 py-1 rounded bg-white text-black" data-en="AVAILABLE" data-hi="उपलब्ध">AVAILABLE</span>
-        {% else %}
-          <span class="self-start text-[11px] font-black px-2.5 py-1 rounded bg-red-600 text-white" data-en="PIN protected" data-hi="PIN से सुरक्षित">PIN protected</span>
-        {% endif %}
-      </div>
-
-      {% if unlocked %}
-        <div class="space-y-3">
-          <div class="bg-black border border-neutral-700 rounded-xl p-4">
-            <div class="text-xs font-black uppercase tracking-wider text-red-400 mb-1" data-en="Current medicines" data-hi="वर्तमान दवाएँ">Current medicines</div>
-            <p class="text-base font-semibold text-white whitespace-pre-line break-words">{{ profile.medications or "None reported" }}</p>
+    {% if not responder_verified %}
+      <section class="rounded-2xl border-2 border-amber-400 bg-amber-950/70 p-4 sm:p-5 shadow-xl" aria-labelledby="responderCheckinHeading">
+        <h2 id="responderCheckinHeading" class="text-lg font-black text-white" data-en="Responder check-in &amp; device verification" data-hi="मददगार चेक-इन और डिवाइस पुष्टि">Responder check-in &amp; device verification</h2>
+        <p class="mt-1 text-sm text-amber-100" data-en="The life-saving banner above remains available. Verify before opening emergency actions or the handover pass." data-hi="ऊपर की जीवनरक्षक जानकारी उपलब्ध है। आपातकालीन कार्रवाई या हैंडओवर पास खोलने से पहले पुष्टि करें।">The life-saving banner above remains available. Verify before opening emergency actions or the handover pass.</p>
+        <form id="responderCheckinForm" method="POST" action="{{ url_for('emergency_responder_checkin', health_id=profile.health_id) }}" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="text-xs font-bold text-amber-100"><span data-en="Full name *" data-hi="पूरा नाम *">Full name *</span>
+            <input name="responder_name" required maxlength="120" autocomplete="name" class="mt-1 w-full rounded-xl border border-amber-800 bg-black px-3 py-2.5 text-sm text-white" />
+          </label>
+          <label class="text-xs font-bold text-amber-100"><span data-en="Mobile number *" data-hi="मोबाइल नंबर *">Mobile number *</span>
+            <input name="responder_phone" required maxlength="32" type="tel" autocomplete="tel" class="mt-1 w-full rounded-xl border border-amber-800 bg-black px-3 py-2.5 text-sm text-white" />
+          </label>
+          <label class="text-xs font-bold text-amber-100"><span data-en="Role / relation *" data-hi="भूमिका / संबंध *">Role / relation *</span>
+            <select name="responder_relation" required class="mt-1 w-full rounded-xl border border-amber-800 bg-black px-3 py-2.5 text-sm text-white">
+              <option value="">Select</option>
+              <option>Bystander</option><option>Ambulance / 108 Staff</option><option>Police</option>
+              <option>Colleague</option><option>Family Friend</option><option>Family</option>
+            </select>
+          </label>
+          <label class="text-xs font-bold text-amber-100"><span data-en="Badge / ID last 4 digits (optional)" data-hi="बैज / ID के अंतिम 4 अंक (वैकल्पिक)">Badge / ID last 4 digits (optional)</span>
+            <input name="responder_id_ref" maxlength="4" pattern="[0-9]{0,4}" inputmode="numeric" class="mt-1 w-full rounded-xl border border-amber-800 bg-black px-3 py-2.5 text-sm text-white" />
+          </label>
+          <input type="hidden" name="biometric_method" id="responderBiometricMethod" />
+          <input type="hidden" name="biometric_token_hash" id="responderBiometricHash" />
+          <input type="hidden" name="webauthn_credential" id="responderWebauthnCredential" />
+          <div class="sm:col-span-2 space-y-2">
+            <button type="button" id="responderWebauthnButton" class="w-full rounded-xl bg-sky-700 px-4 py-3 font-black text-white hover:bg-sky-600" data-en="Verify with fingerprint / device biometric" data-hi="फिंगरप्रिंट / डिवाइस बायोमेट्रिक से पुष्टि करें">Verify with fingerprint / device biometric</button>
+            <button type="button" id="responderFallbackButton" class="w-full touch-none rounded-xl border-2 border-amber-300 bg-amber-900 px-4 py-3 font-black text-white" data-en="Touch and hold for 3 seconds (fallback)" data-hi="3 सेकंड तक दबाकर रखें (वैकल्पिक)">Touch and hold for 3 seconds (fallback)</button>
+            <p class="text-xs text-amber-100" data-en="Fallback is only a timed touch confirmation; it does not verify a fingerprint." data-hi="यह वैकल्पिक तरीका केवल समयबद्ध टच पुष्टि है; यह फिंगरप्रिंट सत्यापित नहीं करता।">Fallback is only a timed touch confirmation; it does not verify a fingerprint.</p>
+            <p id="responderVerificationStatus" class="min-h-5 text-xs font-semibold text-white" role="status" aria-live="polite"></p>
           </div>
-          <div class="bg-black border border-neutral-700 rounded-xl p-4">
-            <div class="text-xs font-black uppercase tracking-wider text-red-400 mb-1" data-en="Medical conditions" data-hi="स्वास्थ्य समस्याएँ">Medical conditions</div>
-            <p class="text-base font-semibold text-white whitespace-pre-line break-words">{{ profile.conditions or "None reported" }}</p>
-          </div>
-        </div>
-      {% else %}
-        <p class="text-sm sm:text-base text-neutral-300" data-en="Enter the PIN shared by your doctor to view medicines and medical conditions." data-hi="दवाएँ और स्वास्थ्य समस्याएँ देखने के लिए डॉक्टर द्वारा दिया गया PIN दर्ज करें।">
-          Enter the PIN shared by your doctor to view medicines and medical conditions.
-        </p>
-        {% if pin_error %}
-          <div class="bg-red-600 text-white text-sm font-bold rounded-xl px-3 py-3 break-words">
-            {{ pin_error }}
-          </div>
-        {% endif %}
-        <form method="POST" action="{{ url_for('emergency_view', health_id=profile.health_id) }}" class="flex flex-col sm:flex-row gap-2.5">
-          <div class="relative flex-1">
-            <input
-              name="pin_code"
-              type="password"
-              inputmode="numeric"
-              required
-              placeholder="Enter PIN"
-              data-en-placeholder="Enter PIN"
-              data-hi-placeholder="PIN दर्ज करें"
-              class="w-full min-h-12 rounded-xl bg-black border-2 border-white focus:border-red-500 focus:outline-none px-4 py-3 pr-12 text-base font-mono text-white placeholder-neutral-500"
-            />
-            <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-red-500 rounded-r-xl" type="button" aria-label="Show PIN" aria-pressed="false">
-              <svg class="password-eye-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-              <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6a17 17 0 0 1-3.1 3.7M6.2 6.2C3.7 7.8 2.25 12 2.25 12s3.5 6 9.75 6c1.1 0 2.1-.2 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-            </button>
-          </div>
-          <button
-            type="submit"
-            class="min-h-12 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-sm uppercase tracking-wide border-2 border-white transition"
-          >
-            <span data-en="View records" data-hi="रिकॉर्ड देखें">View records</span>
-          </button>
         </form>
-      {% endif %}
-    </section>
+      </section>
+    {% endif %}
+
       </div>
 
+      {% if responder_verified %}
       <div class="mt-5 space-y-5 lg:col-span-5 lg:mt-0">
 
     <!-- Bilingual Responder Summary (English / Hindi / Side-by-Side) + Voice Reader -->
@@ -253,7 +234,7 @@
             <span class="text-[10px] font-mono text-neutral-400">hi-IN</span>
           </div>
           <p id="hindiText" class="text-base sm:text-lg font-bold leading-relaxed text-white">
-            {{ profile.hindi_summary }}
+            मरीज का नाम: {{ profile.full_name }}। रक्त समूह: {{ profile.blood_group }}। एलर्जी: {{ profile.allergies or "कोई दर्ज नहीं" }}।
           </p>
         </div>
 
@@ -288,7 +269,9 @@
       <p id="speechFallback" class="hidden text-xs text-red-400 font-semibold"></p>
     </section>
 
-    </div>
+      </div>
+      {% endif %}
+
     </div>
 
     <footer class="text-center pt-2">
@@ -298,6 +281,7 @@
     </footer>
   </main>
 
+  {% if responder_verified %}
   <!-- Pinned Mobile 1-Tap Emergency Call Bar -->
   <div class="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-black/95 backdrop-blur border-t-2 border-red-600 px-3 py-2.5 shadow-2xl">
     <div class="flex items-center gap-2">
@@ -379,7 +363,9 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
+  {% if responder_verified %}
   <script>
     // Bilingual Toggle (Hindi / English / Side-by-Side)
     const langTabs = document.querySelectorAll(".lang-tab");
@@ -689,5 +675,133 @@
       });
     }
   </script>
+  {% endif %}
+
+  {% if not responder_verified %}
+  <script>
+    (() => {
+      const form = document.getElementById("responderCheckinForm");
+      if (!form) return;
+      const status = document.getElementById("responderVerificationStatus");
+      const webauthnButton = document.getElementById("responderWebauthnButton");
+      const fallbackButton = document.getElementById("responderFallbackButton");
+      const methodField = document.getElementById("responderBiometricMethod");
+      const hashField = document.getElementById("responderBiometricHash");
+      const credentialField = document.getElementById("responderWebauthnCredential");
+      let prepared = null;
+      let holdTimer = null;
+
+      const encodeBase64Url = (buffer) => {
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        bytes.forEach((value) => { binary += String.fromCharCode(value); });
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      };
+      const decodeBase64Url = (value) => {
+        const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+        const binary = atob(padded + "=".repeat((4 - padded.length % 4) % 4));
+        return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      };
+      const prepareChallenge = async () => {
+        if (prepared) return prepared;
+        const response = await fetch("{{ url_for('emergency_webauthn_options', health_id=profile.health_id) }}", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Accept": "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || result.status !== "success") {
+          throw new Error(result.message || "Verification setup is unavailable.");
+        }
+        prepared = result;
+        return prepared;
+      };
+      const validForm = () => {
+        if (!form.reportValidity()) return false;
+        return true;
+      };
+
+      prepareChallenge().catch((error) => {
+        status.textContent = `${error.message} The fallback can be used after the connection is available.`;
+      });
+
+      webauthnButton.addEventListener("click", async () => {
+        if (!validForm()) return;
+        try {
+          if (!window.isSecureContext || !navigator.credentials || !window.PublicKeyCredential) {
+            throw new Error("WebAuthn needs HTTPS or localhost and a supported device.");
+          }
+          status.textContent = "Waiting for device verification…";
+          const setup = await prepareChallenge();
+          const publicKey = setup.options;
+          publicKey.challenge = decodeBase64Url(publicKey.challenge);
+          publicKey.user.id = decodeBase64Url(publicKey.user.id);
+          if (Array.isArray(publicKey.excludeCredentials)) {
+            publicKey.excludeCredentials = publicKey.excludeCredentials.map((item) => ({
+              ...item,
+              id: decodeBase64Url(item.id)
+            }));
+          }
+          const credential = await navigator.credentials.create({ publicKey });
+          if (!credential) throw new Error("Device verification was cancelled.");
+          credentialField.value = JSON.stringify({
+            id: credential.id,
+            rawId: encodeBase64Url(credential.rawId),
+            type: credential.type,
+            authenticatorAttachment: credential.authenticatorAttachment,
+            clientExtensionResults: credential.getClientExtensionResults(),
+            response: {
+              attestationObject: encodeBase64Url(credential.response.attestationObject),
+              clientDataJSON: encodeBase64Url(credential.response.clientDataJSON),
+              transports: credential.response.getTransports
+                ? credential.response.getTransports()
+                : []
+            }
+          });
+          methodField.value = "WebAuthn Fingerprint";
+          form.requestSubmit();
+        } catch (error) {
+          prepared = null;
+          status.textContent = `${error.message} You may use the clearly labelled timed fallback.`;
+        }
+      });
+
+      const beginHold = async (event) => {
+        event.preventDefault();
+        if (!validForm()) return;
+        clearTimeout(holdTimer);
+        status.textContent = "Keep holding for 3 seconds…";
+        holdTimer = setTimeout(async () => {
+          try {
+            const setup = await prepareChallenge();
+            const digest = await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(setup.fallback_nonce)
+            );
+            hashField.value = Array.from(new Uint8Array(digest))
+              .map((value) => value.toString(16).padStart(2, "0"))
+              .join("");
+            methodField.value = "Device Biometric Fallback";
+            form.requestSubmit();
+          } catch (error) {
+            status.textContent = error.message || "Fallback verification is unavailable.";
+          }
+        }, 3000);
+      };
+      const cancelHold = () => {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      };
+      fallbackButton.addEventListener("pointerdown", beginHold);
+      fallbackButton.addEventListener("pointerup", cancelHold);
+      fallbackButton.addEventListener("pointerleave", cancelHold);
+      fallbackButton.addEventListener("pointercancel", cancelHold);
+      fallbackButton.addEventListener("keydown", (event) => {
+        if (event.key === " ") beginHold(event);
+      });
+      fallbackButton.addEventListener("keyup", cancelHold);
+    })();
+  </script>
+  {% endif %}
 </body>
 </html>

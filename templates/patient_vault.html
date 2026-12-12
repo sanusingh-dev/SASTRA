@@ -344,7 +344,6 @@
 
           <form id="patientLoginForm" method="POST" action="{{ url_for('patient_portal') }}" class="space-y-4">
             <input type="hidden" name="action" value="login" />
-            <input type="hidden" id="loginBiometricFlag" name="biometric_verified" value="0" />
 
             <div>
               <label for="loginHealthId" class="block text-xs font-semibold text-slate-300 mb-1" data-en="Health ID *" data-hi="हेल्थ ID *">Health ID *</label>
@@ -368,6 +367,7 @@
                   name="pin_code"
                   type="password"
                   inputmode="numeric"
+                  required
                   placeholder="Enter PIN"
                   data-en-placeholder="Enter PIN"
                   data-hi-placeholder="PIN दर्ज करें"
@@ -387,21 +387,9 @@
               <span data-en="Sign in with PIN" data-hi="PIN से साइन इन करें">Sign in with PIN</span>
             </button>
 
-            <div class="relative flex py-1 items-center">
-              <div class="flex-grow border-t border-slate-800"></div>
-              <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-500" data-en="Or use device verification" data-hi="या डिवाइस से पुष्टि करें">Or use device verification</span>
-              <div class="flex-grow border-t border-slate-800"></div>
-            </div>
-
-            <button
-              type="button"
-              id="patientBiometricBtn"
-              class="w-full py-3.5 px-4 rounded-xl bg-slate-950 hover:bg-emerald-950/50 border-2 border-emerald-600/70 text-emerald-300 font-bold text-sm transition flex items-center justify-center gap-2.5"
-            >
-              <span class="text-xl" id="patientBioIcon">☝️</span>
-              <span id="patientBioLabel" data-en="Continue with device verification" data-hi="डिवाइस से पुष्टि करके आगे बढ़ें">Continue with device verification</span>
-            </button>
-            <p id="patientBioStatus" class="hidden text-center text-xs text-emerald-300 font-medium"></p>
+            <p class="text-center text-xs text-slate-400" data-en="Device biometric sign-in is not configured. Sign in with your PIN." data-hi="डिवाइस बायोमेट्रिक साइन-इन कॉन्फ़िगर नहीं है। PIN से साइन इन करें।">
+              Device biometric sign-in is not configured. Sign in with your PIN.
+            </p>
           </form>
         </div>
       </section>
@@ -442,6 +430,13 @@
             class="w-20 h-20 rounded-xl bg-white p-1 shrink-0"
           />
         </div>
+      </section>
+
+      <section class="flex flex-wrap gap-2" aria-label="Security status">
+        <span class="rounded-full border border-sky-700 bg-sky-950 px-3 py-1.5 text-xs font-bold text-sky-200" data-en="Encrypted at Rest (Fernet)" data-hi="Fernet से एन्क्रिप्टेड">Encrypted at Rest (Fernet)</span>
+        <span class="rounded-full border px-3 py-1.5 text-xs font-bold {% if ledger_integrity_verified %}border-emerald-700 bg-emerald-950 text-emerald-200{% else %}border-red-700 bg-red-950 text-red-200{% endif %}">
+          {% if ledger_integrity_verified %}<span data-en="SHA-256 Chain Verified" data-hi="SHA-256 चेन सत्यापित">SHA-256 Chain Verified</span>{% else %}<span data-en="Tamper Detected" data-hi="छेड़छाड़ का पता चला">Tamper Detected</span>{% endif %}
+        </span>
       </section>
 
       <section id="familyHealthCircle" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
@@ -898,6 +893,29 @@
         </div>
       </section>
 
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+        <div>
+          <h3 class="text-lg font-bold text-white" data-en="Emergency handover history" data-hi="आपातकालीन हैंडओवर इतिहास">Emergency handover history</h3>
+          <p class="mt-1 text-sm text-slate-400" data-en="Responder identity details are shown only inside your authenticated vault." data-hi="मददगार की पहचान का विवरण केवल आपके प्रमाणित वॉल्ट में दिखता है।">Responder identity details are shown only inside your authenticated vault.</p>
+        </div>
+        {% if handover_records %}
+          <div class="space-y-3">
+            {% for handover in handover_records %}
+              <article class="rounded-xl border border-slate-700 bg-slate-950 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="font-bold text-white">{{ handover.responder_name }} · {{ handover.responder_relation }}</p>
+                  <span class="rounded-full bg-sky-950 px-2.5 py-1 text-xs font-bold text-sky-200">{{ handover.charge_status }}</span>
+                </div>
+                <p class="mt-1 text-xs text-slate-300">{{ handover.biometric_method }} · {{ handover.recorded_at }}</p>
+                <p class="mt-1 font-mono text-[11px] text-slate-500">SHA-256: {{ handover.short_record_hash }}</p>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-sm text-slate-400" data-en="No emergency handovers have been recorded." data-hi="कोई आपातकालीन हैंडओवर दर्ज नहीं है।">No emergency handovers have been recorded.</p>
+        {% endif %}
+      </section>
+
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-3">
         <div>
           <h3 class="text-lg font-bold text-white" data-en="📋 Your Medical Report &amp; Care Summary" data-hi="📋 आपकी मेडिकल रिपोर्ट और देखभाल का सारांश">📋 Your Medical Report &amp; Care Summary</h3>
@@ -925,6 +943,9 @@
           <div>
             <h3 class="text-lg font-bold text-white"><span data-en="Access history" data-hi="पहुँच का इतिहास">Access history</span> ({{ patient.health_id }})</h3>
             <p class="text-xs text-slate-400" data-en="See when your records were viewed by a doctor or through an Emergency QR scan." data-hi="देखें कि डॉक्टर ने या आपातकालीन QR स्कैन से आपके रिकॉर्ड कब देखे।">See when your records were viewed by a doctor or through an Emergency QR scan.</p>
+            <p class="mt-2 text-xs font-bold {% if ledger_integrity_verified %}text-emerald-300{% else %}text-red-300{% endif %}">
+              {% if ledger_integrity_verified %}<span data-en="SHA-256 Chain Verified" data-hi="SHA-256 चेन सत्यापित">SHA-256 Chain Verified</span>{% else %}<span data-en="Tamper Detected" data-hi="छेड़छाड़ का पता चला">Tamper Detected</span>{% endif %}
+            </p>
           </div>
           <button
             type="button"
@@ -1016,55 +1037,6 @@
       }
       tabRegisterBtn.addEventListener("click", () => switchAuthTab("register"));
       tabLoginBtn.addEventListener("click", () => switchAuthTab("login"));
-    }
-
-    // Demo identity verification flow.
-    const patientBioBtn = document.getElementById("patientBiometricBtn");
-    if (patientBioBtn) {
-      patientBioBtn.addEventListener("click", async () => {
-        const healthIdInput = document.getElementById("loginHealthId");
-        const bioStatus = document.getElementById("patientBioStatus");
-        const bioLabel = document.getElementById("patientBioLabel");
-        const bioFlag = document.getElementById("loginBiometricFlag");
-        const loginForm = document.getElementById("patientLoginForm");
-
-        if (!healthIdInput.value.trim()) {
-          bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-            ? "पहले अपनी हेल्थ ID दर्ज करें (जैसे: MEDI-4829)।"
-            : "Please enter your Health ID (e.g., MEDI-4829) first.";
-          bioStatus.className = "text-center text-xs text-red-400 font-medium";
-          bioStatus.classList.remove("hidden");
-          healthIdInput.focus();
-          return;
-        }
-
-        patientBioBtn.disabled = true;
-        bioLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-          ? "डेमो पुष्टि जारी है..."
-          : "Completing demo verification...";
-        bioStatus.className = "text-center text-xs text-emerald-300 font-medium";
-        bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-          ? "डिवाइस पुष्टि विकल्प जाँचा जा रहा है..."
-          : "Checking available device verification...";
-        bioStatus.classList.remove("hidden");
-
-        try {
-          if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
-            await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-          }
-        } catch (_) {}
-
-        setTimeout(() => {
-          bioFlag.value = "1";
-          bioLabel.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-            ? "डेमो पुष्टि पूरी ✓"
-            : "Demo verification complete ✓";
-          bioStatus.textContent = window.getAppLanguage && window.getAppLanguage() === "hi"
-            ? "डेमो पुष्टि पूरी हुई। आपका स्वास्थ्य रिकॉर्ड खोला जा रहा है..."
-            : "Demo verification complete. Opening your health records...";
-          loginForm.submit();
-        }, 1100);
-      });
     }
 
     // Registration: Image Preview + Demo Presets + Blood Pills + AJAX Extract
