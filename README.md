@@ -139,13 +139,19 @@ graph TD
 
   doctors
   ├─ doctor_id TEXT PRIMARY KEY (for example DOC-101)
-  ├─ doctor_name, hospital_name
+  ├─ doctor_name, hospital_name, specialization, license_no
+  ├─ phone, city
   └─ password_hash
 
   audit_logs
   ├─ id SERIAL (PostgreSQL) / INTEGER AUTOINCREMENT (SQLite)
   ├─ health_id, accessor_role
   └─ accessed_at
+
+  family_links
+  ├─ id SERIAL (PostgreSQL) / INTEGER AUTOINCREMENT (SQLite)
+  ├─ owner_health_id, member_health_id, relationship
+  └─ linked_at (unique owner/member pair)
 ```
 
 The current schema uses application-level `health_id` relationships; it does not declare SQLite foreign-key constraints.
@@ -156,6 +162,8 @@ The current schema uses application-level `health_id` relationships; it does not
 |---|---|---|
 | `/` | GET | Role-selection landing page |
 | `/patient` | GET, POST | Patient registration, login, and report upload |
+| `/patient/link-family` | POST | Link a family vault after verifying the member's Health ID and PIN |
+| `/patient/switch-family/<member_id>` | POST | Switch to a linked family vault and back to the primary account |
 | `/patient/regenerate-pin` | POST | Rotate the active patient’s PIN |
 | `/patient/delete-report/<report_id>` | POST | Delete an owned report image and database row |
 | `/patient/logout` | GET, POST | End the patient vault session |
@@ -165,7 +173,7 @@ The current schema uses application-level `health_id` relationships; it does not
 | `/api/translate-reports` | POST | Patient-session-only plain-language analysis of up to six report images and doctor notes |
 | `/api/camera-check` | POST | Patient-session-only visual technique guidance for a care-task snapshot |
 | `/api/care-guide` | POST | Patient-session-only care summary and verified topic-matched medical video, using the latest saved report and profile |
-| `/admin-view?key=...` | GET | Admin monitor protected by `ADMIN_KEY` |
+| `/admin-view?key=...` | GET | Searchable admin database explorer protected by `ADMIN_KEY`; credential hashes are excluded |
 
 The patient vault can explain multiple medical reports in English or Hindi, build an issue-specific care guide, and offer camera-based visual technique guidance. Camera frames are resized to at most 800 pixels on the longest side and AI uploads use temporary server-side files removed after analysis; results are not saved to the patient record. The care guide embeds selected topic-matched videos from Asthma + Lung UK, the American Heart Association, NHS Fife, and the NHS; other topics keep a safe default player and provide a YouTube search link. MediaPipe Pose is loaded from jsDelivr when tracking starts, with optical-motion-only fallback if unavailable. Estimated full movement cycles are counted for shoulder raises, knee extensions, and seated arm curls only when required landmarks and movement thresholds are visible; this is not clinical form assessment, and unsupported tasks do not receive rep counts. Camera checks run every four seconds while active. All AI and camera guidance is informational and is not a diagnosis. The responder view can prepare an emergency message containing the patient's name, blood group, critical allergies, and live location when the user grants GPS access. WhatsApp requires connectivity; the SMS link and `tel:108` action rely on the phone's native messaging/calling support.
 
@@ -181,6 +189,7 @@ The patient vault can explain multiple medical reports in English or Hindi, buil
 | PIN reuse after rotation | Patient can replace their PIN; the previous PIN hash is overwritten | Rotation does not invalidate already-active sessions. |
 | Cross-patient report deletion | The route selects and deletes only where both report ID and session Health ID match | New report images are stored in the database; legacy static report paths remain supported. |
 | Doctor record access | Doctor ID must be present in the Flask session; patient PIN is checked server-side | The animated biometric path is simulated and client-asserted, not production WebAuthn. |
+| Family vault access | A member's PIN is verified before linking; vault switching checks the primary account's stored link and prevents duplicate/self links | A linked family session can manage the member vault; protect the authenticated device and revoke access operationally if needed. |
 | Patient AI analysis uploads | Both new AI endpoints require a patient session; upload types/count are checked and temporary images are deleted after processing | Do not upload records unless you understand the AI provider's data processing terms; never use AI output as a diagnosis. |
 | Emergency location sharing | Browser geolocation requires user permission; WhatsApp/SMS links are user-reviewed before sending | Location sharing depends on device permissions and service availability; no demo coordinates are substituted. |
 | Audit manipulation | Access events are written to `audit_logs` by the application | Logs are not tamper-evident or immutable against direct database access. |

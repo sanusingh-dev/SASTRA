@@ -1,5 +1,4 @@
 import base64
-import html
 import json
 import os
 import random
@@ -245,7 +244,56 @@ def init_db() -> None:
                 doctor_id TEXT PRIMARY KEY,
                 doctor_name TEXT NOT NULL,
                 hospital_name TEXT NOT NULL,
-                password_hash TEXT NOT NULL
+                password_hash TEXT NOT NULL,
+                specialization TEXT NOT NULL DEFAULT 'General & Emergency Medicine',
+                license_no TEXT NOT NULL DEFAULT 'NMC-VERIFIED',
+                phone TEXT NOT NULL DEFAULT '',
+                city TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        if DATABASE_URL:
+            doctor_columns = {
+                row["column_name"]
+                for row in conn.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'doctors'"
+                ).fetchall()
+            }
+        else:
+            doctor_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(doctors)").fetchall()
+            }
+        doctor_profile_columns = (
+            ("specialization", "TEXT NOT NULL DEFAULT 'General & Emergency Medicine'"),
+            ("license_no", "TEXT NOT NULL DEFAULT 'NMC-VERIFIED'"),
+            ("phone", "TEXT NOT NULL DEFAULT ''"),
+            ("city", "TEXT NOT NULL DEFAULT ''"),
+        )
+        for column_name, column_definition in doctor_profile_columns:
+            if column_name in doctor_columns:
+                continue
+            conn.execute("SAVEPOINT doctor_profile_migration")
+            try:
+                conn.execute(
+                    f"ALTER TABLE doctors ADD COLUMN {column_name} {column_definition}"
+                )
+            except Exception as exc:
+                conn.execute("ROLLBACK TO SAVEPOINT doctor_profile_migration")
+                conn.execute("RELEASE SAVEPOINT doctor_profile_migration")
+                if "already exists" not in str(exc).lower() and "duplicate column" not in str(exc).lower():
+                    raise
+            else:
+                conn.execute("RELEASE SAVEPOINT doctor_profile_migration")
+        conn.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS family_links (
+                id {auto_id_type},
+                owner_health_id TEXT NOT NULL,
+                member_health_id TEXT NOT NULL,
+                relationship TEXT NOT NULL,
+                linked_at TEXT NOT NULL,
+                UNIQUE (owner_health_id, member_health_id)
             )
             """
         )
@@ -513,6 +561,7 @@ def patient_portal():
 
             generate_qr_image(health_id, emergency_url)
             session["patient_health_id"] = health_id
+            session["patient_family_owner_health_id"] = health_id
             flash(
                 f"Vault created! Your Unique Health ID is {health_id} {ai_note}.",
                 "success",
@@ -542,6 +591,7 @@ def patient_portal():
                 return redirect(url_for("patient_portal"))
 
             session["patient_health_id"] = row["health_id"]
+            session["patient_family_owner_health_id"] = row["health_id"]
             method_label = "Biometric Thumbprint" if biometric_verified else "PIN"
             flash(f"Unlocked Private Vault for {row['full_name']} ({row['health_id']}) via {method_label}.", "success")
             return redirect(url_for("patient_portal"))
@@ -629,14 +679,18 @@ def patient_portal():
     patient = None
     reports: List[Dict[str, Any]] = []
     audit_logs: List[Dict[str, Any]] = []
+    family_members: List[Dict[str, Any]] = []
 
     if active_health_id:
+        family_owner_health_id = session.get("patient_family_owner_health_id") or active_health_id
+        session["patient_family_owner_health_id"] = family_owner_health_id
         with get_db_connection() as conn:
             row = conn.execute(
                 "SELECT * FROM patients WHERE health_id = ?", (active_health_id,)
             ).fetchone()
             if row is None:
                 session.pop("patient_health_id", None)
+                session.pop("patient_family_owner_health_id", None)
             else:
                 patient = _hydrate_patient(row)
                 ensure_qr_image(
@@ -653,12 +707,40 @@ def patient_portal():
                 ).fetchall()
                 reports = _prepare_report_rows(report_rows)
                 audit_logs = [dict(l) for l in log_rows]
+                family_rows = conn.execute(
+                    """
+                    SELECT p.health_id, p.full_name, p.blood_group, p.allergies,
+                           fl.relationship
+                    FROM family_links AS fl
+                    JOIN patients AS p ON p.health_id = fl.member_health_id
+                    WHERE fl.owner_health_id = ?
+                    ORDER BY fl.id
+                    """,
+                    (family_owner_health_id,),
+                ).fetchall()
+                family_members = [
+                    dict(member)
+                    for member in family_rows
+                    if member["health_id"] != active_health_id
+                ]
+                if active_health_id != family_owner_health_id:
+                    owner_row = conn.execute(
+                        "SELECT health_id, full_name, blood_group, allergies "
+                        "FROM patients WHERE health_id = ?",
+                        (family_owner_health_id,),
+                    ).fetchone()
+                    if owner_row is not None:
+                        owner_member = dict(owner_row)
+                        owner_member["relationship"] = "Account holder"
+                        owner_member["is_account_owner"] = True
+                        family_members.insert(0, owner_member)
 
     return render_template(
         "patient_vault.html",
         patient=patient,
         reports=reports,
         audit_logs=audit_logs,
+        family_members=family_members,
         local_ip=local_ip,
     )
 
@@ -667,7 +749,131 @@ def patient_portal():
 def patient_logout():
     """Lock and clear the active Patient Health Vault session."""
     session.pop("patient_health_id", None)
+    session.pop("patient_family_owner_health_id", None)
     flash("Patient Health Vault locked.", "success")
+    return redirect(url_for("patient_portal"))
+
+
+@app.route("/patient/link-family", methods=["POST"])
+def link_family_member():
+    """Link another patient's vault after verifying their Health ID and PIN."""
+    active_health_id = session.get("patient_health_id")
+    if not active_health_id:
+        flash("Sign in to your Patient Vault before linking a family member.", "error")
+        return redirect(url_for("patient_portal"))
+
+    owner_health_id = session.get("patient_family_owner_health_id") or active_health_id
+    member_health_id = (request.form.get("member_health_id") or "").strip().upper()
+    member_pin = (request.form.get("member_pin") or "").strip()
+    relationship = (request.form.get("relationship") or "").strip()
+    valid_relationships = {
+        "Parent/Guardian",
+        "Child",
+        "Spouse",
+        "Sibling",
+        "Other",
+    }
+
+    if (
+        len(member_health_id) != 9
+        or not member_health_id.startswith("MEDI-")
+        or not member_health_id[5:].isdigit()
+        or len(member_health_id[5:]) != 4
+        or not member_pin
+        or relationship not in valid_relationships
+    ):
+        flash("Enter a valid Health ID, PIN, and relationship.", "error")
+        return redirect(url_for("patient_portal"))
+
+    if member_health_id == owner_health_id:
+        flash("You cannot link your own Health ID as a family member.", "error")
+        return redirect(url_for("patient_portal"))
+
+    with get_db_connection() as conn:
+        owner_row = conn.execute(
+            "SELECT health_id FROM patients WHERE health_id = ?",
+            (owner_health_id,),
+        ).fetchone()
+        if owner_row is None:
+            session.pop("patient_family_owner_health_id", None)
+            flash("Your primary patient record could not be verified. Sign in again.", "error")
+            return redirect(url_for("patient_portal"))
+        if active_health_id != owner_health_id:
+            active_link = conn.execute(
+                "SELECT 1 FROM family_links WHERE owner_health_id = ? AND member_health_id = ?",
+                (owner_health_id, active_health_id),
+            ).fetchone()
+            if active_link is None:
+                session.pop("patient_family_owner_health_id", None)
+                flash("Your family access could not be verified. Sign in again.", "error")
+                return redirect(url_for("patient_portal"))
+
+        member_row = conn.execute(
+            "SELECT pin_code FROM patients WHERE health_id = ?",
+            (member_health_id,),
+        ).fetchone()
+        if member_row is None or not check_password_hash(member_row["pin_code"], member_pin):
+            flash("The Health ID or PIN could not be verified.", "error")
+            return redirect(url_for("patient_portal"))
+
+        existing_link = conn.execute(
+            "SELECT 1 FROM family_links WHERE owner_health_id = ? AND member_health_id = ?",
+            (owner_health_id, member_health_id),
+        ).fetchone()
+        if existing_link is not None:
+            flash("This family member is already linked.", "warning")
+            return redirect(url_for("patient_portal"))
+
+        link_cursor = conn.execute(
+            """
+            INSERT INTO family_links
+                (owner_health_id, member_health_id, relationship, linked_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (owner_health_id, member_health_id) DO NOTHING
+            """,
+            (
+                owner_health_id,
+                member_health_id,
+                relationship,
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        if link_cursor.rowcount == 0:
+            flash("This family member is already linked.", "warning")
+            return redirect(url_for("patient_portal"))
+    flash("Family member linked successfully.", "success")
+    return redirect(url_for("patient_portal"))
+
+
+@app.route("/patient/switch-family/<member_id>", methods=["POST"])
+def switch_family_vault(member_id: str):
+    """Switch to a family vault linked to the authenticated primary account."""
+    active_health_id = session.get("patient_health_id")
+    if not active_health_id:
+        flash("Sign in to your Patient Vault first.", "error")
+        return redirect(url_for("patient_portal"))
+
+    owner_health_id = session.get("patient_family_owner_health_id") or active_health_id
+    with get_db_connection() as conn:
+        if member_id == owner_health_id and active_health_id != owner_health_id:
+            link_owner, linked_member = owner_health_id, active_health_id
+        else:
+            link_owner, linked_member = owner_health_id, member_id
+        family_link = conn.execute(
+            "SELECT 1 FROM family_links WHERE owner_health_id = ? AND member_health_id = ?",
+            (link_owner, linked_member),
+        ).fetchone()
+        target_patient = conn.execute(
+            "SELECT health_id FROM patients WHERE health_id = ?",
+            (member_id,),
+        ).fetchone()
+
+    if family_link is None or target_patient is None:
+        abort(403)
+
+    session["patient_health_id"] = member_id
+    session["patient_family_owner_health_id"] = owner_health_id
+    flash("Family member's Health Vault opened.", "success")
     return redirect(url_for("patient_portal"))
 
 
@@ -739,7 +945,8 @@ def doctor_portal():
     if doctor_id:
         with get_db_connection() as conn:
             doctor_row = conn.execute(
-                "SELECT doctor_id, doctor_name, hospital_name FROM doctors WHERE doctor_id = ?",
+                "SELECT doctor_id, doctor_name, hospital_name, specialization, "
+                "license_no, phone, city FROM doctors WHERE doctor_id = ?",
                 (doctor_id,),
             ).fetchone()
         if doctor_row is None:
@@ -774,9 +981,16 @@ def doctor_portal():
         if action == "doctor_register":
             doctor_name = (request.form.get("doctor_name") or "").strip()
             hospital_name = (request.form.get("hospital_name") or "").strip()
+            specialization = (
+                (request.form.get("specialization") or "").strip()
+                or "General & Emergency Medicine"
+            )
+            license_no = (request.form.get("license_no") or "").strip()
+            phone = (request.form.get("phone") or "").strip()
+            city = (request.form.get("city") or "").strip()
             password = request.form.get("password") or ""
-            if not doctor_name or not hospital_name or not password:
-                flash("Name, hospital, and password are required for registration.", "error")
+            if not doctor_name or not hospital_name or not license_no or not password:
+                flash("Name, hospital, license number, and password are required.", "error")
                 return redirect(url_for("doctor_portal"))
             with get_db_connection() as conn:
                 doctor_ids = conn.execute(
@@ -790,10 +1004,21 @@ def doctor_portal():
                 new_doctor_id = f"DOC-{max(numeric_ids, default=100) + 1}"
                 conn.execute(
                     """
-                    INSERT INTO doctors (doctor_id, doctor_name, hospital_name, password_hash)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO doctors (
+                        doctor_id, doctor_name, hospital_name, password_hash,
+                        specialization, license_no, phone, city
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (new_doctor_id, doctor_name, hospital_name, _hash_secret(password)),
+                    (
+                        new_doctor_id,
+                        doctor_name,
+                        hospital_name,
+                        _hash_secret(password),
+                        specialization,
+                        license_no,
+                        phone,
+                        city,
+                    ),
                 )
                 conn.commit()
             session.clear()
@@ -836,7 +1061,10 @@ def doctor_portal():
                         "INSERT INTO audit_logs (health_id, accessor_role, accessed_at) VALUES (?, ?, ?)",
                         (
                             searched_id,
-                            f"{doctor['doctor_name']} ({doctor['hospital_name']}) - "
+                            f"{doctor['doctor_name']} ({doctor['hospital_name']}; "
+                            f"{doctor['specialization']}; license {doctor['license_no']}; "
+                            f"city {doctor['city'] or 'not provided'}; "
+                            f"phone {doctor['phone'] or 'not provided'}) - "
                             f"{'Biometric Verified' if biometric_verified else 'Patient PIN Verified'}",
                             accessed_at,
                         ),
@@ -1112,58 +1340,90 @@ def emergency_view(health_id: str):
 @app.route("/admin-view")
 def admin_view():
     if request.args.get("key") != os.getenv("ADMIN_KEY", "sastra123"):
-        return "Unauthorized! Add ?key=sastra123 in URL", 403
+        return "Unauthorized", 403
     with get_db_connection() as conn:
-        doctors = [dict(r) for r in conn.execute("SELECT doctor_id, doctor_name, hospital_name FROM doctors").fetchall()]
-        patients = [dict(r) for r in conn.execute("SELECT * FROM patients").fetchall()]
-        reports = [dict(r) for r in conn.execute("SELECT * FROM medical_reports").fetchall()]
+        counts = {}
+        for label, table_name in (
+            ("doctors", "doctors"),
+            ("patients", "patients"),
+            ("family_links", "family_links"),
+            ("reports", "medical_reports"),
+            ("audit_logs", "audit_logs"),
+        ):
+            count_row = conn.execute(
+                f"SELECT COUNT(*) AS total FROM {table_name}"
+            ).fetchone()
+            counts[label] = int(count_row["total"])
+
+        doctors = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT doctor_id, doctor_name, specialization, license_no,
+                       hospital_name, city, phone
+                FROM doctors
+                ORDER BY doctor_id
+                """
+            ).fetchall()
+        ]
+        patients = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT health_id, full_name, blood_group, allergies,
+                       contact_name, contact_phone
+                FROM patients
+                ORDER BY health_id
+                """
+            ).fetchall()
+        ]
+        family_links = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT owner_health_id, member_health_id, relationship, linked_at
+                FROM family_links
+                ORDER BY id DESC
+                """
+            ).fetchall()
+        ]
+        reports = _prepare_report_rows(
+            conn.execute(
+                """
+                SELECT id, health_id, report_title, image_path, ai_summary, uploaded_at
+                FROM medical_reports
+                ORDER BY id DESC
+                """
+            ).fetchall()
+        )
+        audit_logs = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT id, health_id, accessor_role, accessed_at
+                FROM audit_logs
+                ORDER BY id DESC
+                LIMIT 50
+                """
+            ).fetchall()
+        ]
 
     base_url = request.host_url.rstrip("/")
-    html = "<html><body style='font-family:sans-serif;background:#0f172a;color:#fff;padding:24px;'>"
-    html += "<h1>🛡️ SASTRA Health — Database Monitor (Isolated Tables)</h1>"
+    for patient in patients:
+        ensure_qr_image(
+            patient["health_id"],
+            f"{base_url}/emergency/{patient['health_id']}",
+        )
 
-    # 1. Separate Doctors Section
-    html += f"<h2 style='color:#38bdf8;margin-top:28px;'>🩺 1. Registered Doctors Table ({len(doctors)})</h2>"
-    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
-    for d in doctors:
-        html += f"""
-        <div style='background:#1e293b;border:1px solid #0284c7;padding:16px;border-radius:12px;width:280px;'>
-            <span style='background:#0369a1;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:bold;'>{d['doctor_id']}</span>
-            <h3 style='margin:10px 0 4px;'>Dr. {d['doctor_name']}</h3>
-            <p style='color:#94a3b8;font-size:14px;margin:0;'>🏥 Hospital: <b>{d['hospital_name']}</b></p>
-        </div>"""
-    html += "</div>"
-
-    # 2. Separate Patients Section (Auto-regenerates QR PNG if missing on Render)
-    html += f"<h2 style='color:#34d399;margin-top:32px;'>👤 2. Registered Patients Table ({len(patients)})</h2>"
-    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
-    for p in patients:
-        qr_file = QR_DIR / f"{p['health_id']}.png"
-        if not qr_file.exists():
-            generate_qr_image(p['health_id'], f"{base_url}/emergency/{p['health_id']}")
-        html += f"""
-        <div style='background:#1e293b;border:1px solid #059669;padding:16px;border-radius:12px;width:280px;'>
-            <span style='background:#047857;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:bold;'>{p['health_id']}</span>
-            <h3 style='margin:10px 0 4px;'>{p['full_name']}</h3>
-            <p style='margin:4px 0;'>Blood Group: <b style='color:#f87171;'>{p['blood_group']}</b></p>
-            <p style='font-size:12px;color:#fbbf24;'>Allergies: {p['allergies']}</p>
-            <img src='/static/qrcodes/{p['health_id']}.png' style='width:110px;background:#fff;padding:4px;border-radius:8px;margin-top:8px;'/>
-        </div>"""
-    html += "</div>"
-
-    # 3. Separate Uploaded Medical Reports Section
-    html += f"<h2 style='color:#fbbf24;margin-top:32px;'>📄 3. Uploaded Medical Reports Table ({len(reports)})</h2>"
-    html += "<div style='display:flex;gap:16px;flex-wrap:wrap;'>"
-    for r in reports:
-        img_src = r['image_path'] if str(r['image_path']).startswith("data:") else f"/static/{r['image_path']}"
-        html += f"""
-        <div style='background:#1e293b;padding:16px;border-radius:12px;width:300px;'>
-            <h4>{r['report_title']} (Patient: {r['health_id']})</h4>
-            <img src='{img_src}' style='width:100%;height:180px;object-fit:cover;border-radius:8px;'/>
-            <p style='font-size:12px;color:#94a3b8;margin-top:8px;'>{r['ai_summary']}</p>
-        </div>"""
-    html += "</div></body></html>"
-    return html
+    return render_template(
+        "admin_view.html",
+        counts=counts,
+        doctors=doctors,
+        patients=patients,
+        family_links=family_links,
+        reports=reports,
+        audit_logs=audit_logs,
+    )
 
 
 

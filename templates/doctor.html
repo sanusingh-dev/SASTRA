@@ -49,7 +49,15 @@
         </div>
         <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">🌙 Dark</button>
         {% if doctor %}
-          <span class="text-xs text-sky-200">{{ doctor.doctor_name }} · {{ doctor.hospital_name }}</span>
+          <div class="max-w-sm text-right">
+            <p class="text-xs font-bold text-sky-100">{{ doctor.doctor_name }} · {{ doctor.hospital_name }}</p>
+            <p class="mt-0.5 text-[11px] text-sky-200">
+              {{ doctor.specialization }} ·
+              <span data-en="License:" data-hi="लाइसेंस:">License:</span> {{ doctor.license_no }}
+              {% if doctor.city %} · {{ doctor.city }}{% endif %}
+              {% if doctor.phone %} · {{ doctor.phone }}{% endif %}
+            </p>
+          </div>
           <form method="POST" action="{{ url_for('doctor_portal') }}">
             <input type="hidden" name="action" value="doctor_logout" />
             <button type="submit" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" data-en="Log out" data-hi="लॉग आउट">Log out</button>
@@ -319,6 +327,22 @@
           </label>
           <label class="block text-xs font-bold text-sky-300"><span data-en="Hospital" data-hi="अस्पताल">Hospital</span>
             <input name="hospital_name" required autocomplete="organization" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-4 py-3 text-white" />
+          </label>
+          <label for="doctorSpecialization" class="block text-xs font-bold text-sky-300">
+            <span data-en="Specialization" data-hi="विशेषज्ञता">Specialization</span>
+            <input id="doctorSpecialization" name="specialization" required autocomplete="organization-title" placeholder="General &amp; Emergency Medicine" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-4 py-3 text-white placeholder-slate-500" />
+          </label>
+          <label for="doctorLicenseNo" class="block text-xs font-bold text-sky-300">
+            <span data-en="Medical license number" data-hi="चिकित्सा लाइसेंस संख्या">Medical license number</span>
+            <input id="doctorLicenseNo" name="license_no" required autocomplete="off" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-4 py-3 text-white" />
+          </label>
+          <label for="doctorPhone" class="block text-xs font-bold text-sky-300">
+            <span data-en="Phone (optional)" data-hi="फ़ोन (वैकल्पिक)">Phone (optional)</span>
+            <input id="doctorPhone" name="phone" type="tel" autocomplete="tel" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-4 py-3 text-white" />
+          </label>
+          <label for="doctorCity" class="block text-xs font-bold text-sky-300">
+            <span data-en="City (optional)" data-hi="शहर (वैकल्पिक)">City (optional)</span>
+            <input id="doctorCity" name="city" autocomplete="address-level2" class="mt-1 w-full rounded-xl bg-[#040b16] border border-sky-800 px-4 py-3 text-white" />
           </label>
           <div>
             <label for="doctorRegisterPassword" class="block text-xs font-bold text-sky-300" data-en="Password" data-hi="पासवर्ड">Password</label>

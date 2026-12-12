@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database Explorer | SASTRA Health</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark";
+    } catch (_) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}" />
+  <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <div>
+        <h1 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">SASTRA Health — Database Explorer</h1>
+        <p class="mt-1 text-xs text-slate-400">Operational records only. PIN hashes and doctor password hashes are never displayed.</p>
+      </div>
+      <button id="themeToggle" class="theme-toggle self-start sm:self-auto" type="button" aria-pressed="false">🌙 Dark</button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <section aria-label="Database totals" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <article class="rounded-2xl border border-sky-800/60 bg-slate-900 p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide text-sky-300">Doctors</p>
+        <p class="mt-2 text-3xl font-extrabold text-white">{{ counts.doctors }}</p>
+      </article>
+      <article class="rounded-2xl border border-emerald-800/60 bg-slate-900 p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-300">Patients</p>
+        <p class="mt-2 text-3xl font-extrabold text-white">{{ counts.patients }}</p>
+      </article>
+      <article class="rounded-2xl border border-violet-800/60 bg-slate-900 p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide text-violet-300">Family links</p>
+        <p class="mt-2 text-3xl font-extrabold text-white">{{ counts.family_links }}</p>
+      </article>
+      <article class="rounded-2xl border border-amber-800/60 bg-slate-900 p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide text-amber-300">Medical reports</p>
+        <p class="mt-2 text-3xl font-extrabold text-white">{{ counts.reports }}</p>
+      </article>
+      <article class="col-span-2 rounded-2xl border border-rose-800/60 bg-slate-900 p-4 sm:col-span-1">
+        <p class="text-xs font-semibold uppercase tracking-wide text-rose-300">Audit logs</p>
+        <p class="mt-2 text-3xl font-extrabold text-white">{{ counts.audit_logs }}</p>
+      </article>
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5" aria-label="Database filters">
+      <label for="adminSearch" class="mb-2 block text-sm font-bold text-white">Search records</label>
+      <input id="adminSearch" type="search" placeholder="Search visible tables…" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none" />
+      <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter tables">
+        <button type="button" data-admin-filter="all" aria-pressed="true" class="rounded-full bg-sky-700 px-3 py-2 text-xs font-bold text-white">All</button>
+        <button type="button" data-admin-filter="doctors" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Doctors</button>
+        <button type="button" data-admin-filter="patients" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Patients</button>
+        <button type="button" data-admin-filter="family_links" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Family Links</button>
+        <button type="button" data-admin-filter="reports" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Reports</button>
+        <button type="button" data-admin-filter="audit_logs" aria-pressed="false" class="rounded-full bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">Audit Logs</button>
+      </div>
+    </section>
+
+    <section data-admin-table-section="doctors" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white">Doctors <span class="ml-1 text-sm font-medium text-slate-400">({{ counts.doctors }})</span></h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">Doctor ID</th><th class="px-4 py-3">Doctor name</th><th class="px-4 py-3">Specialization</th><th class="px-4 py-3">License no.</th><th class="px-4 py-3">Hospital</th><th class="px-4 py-3">City</th><th class="px-4 py-3">Phone</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for doctor in doctors %}
+              <tr data-search-row class="text-slate-200">
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-sky-300">{{ doctor.doctor_id }}</td><td class="px-4 py-3">{{ doctor.doctor_name }}</td><td class="px-4 py-3">{{ doctor.specialization }}</td><td class="px-4 py-3 font-mono">{{ doctor.license_no }}</td><td class="px-4 py-3">{{ doctor.hospital_name }}</td><td class="px-4 py-3">{{ doctor.city or "—" }}</td><td class="px-4 py-3">{{ doctor.phone or "—" }}</td>
+              </tr>
+            {% endfor %}
+            <tr data-empty-row {% if doctors %}hidden{% endif %}><td colspan="7" class="px-4 py-6 text-center text-sm text-slate-400">No matching doctor records.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-admin-table-section="patients" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white">Patients <span class="ml-1 text-sm font-medium text-slate-400">({{ counts.patients }})</span></h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">Health ID</th><th class="px-4 py-3">Full name</th><th class="px-4 py-3">Blood group</th><th class="px-4 py-3">Allergies</th><th class="px-4 py-3">Contact name</th><th class="px-4 py-3">Contact phone</th><th class="px-4 py-3">Emergency QR</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for patient in patients %}
+              <tr data-search-row class="text-slate-200">
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-emerald-300">{{ patient.health_id }}</td><td class="px-4 py-3">{{ patient.full_name }}</td><td class="whitespace-nowrap px-4 py-3 font-bold">{{ patient.blood_group }}</td><td class="max-w-xs whitespace-normal px-4 py-3">{{ patient.allergies or "None reported" }}</td><td class="px-4 py-3">{{ patient.contact_name or "—" }}</td><td class="whitespace-nowrap px-4 py-3">{{ patient.contact_phone or "—" }}</td>
+                <td class="px-4 py-3"><img src="{{ url_for('static', filename='qrcodes/' ~ patient.health_id ~ '.png') }}" alt="QR for {{ patient.health_id }}" loading="lazy" class="h-16 w-16 rounded-lg bg-white p-1" /></td>
+              </tr>
+            {% endfor %}
+            <tr data-empty-row {% if patients %}hidden{% endif %}><td colspan="7" class="px-4 py-6 text-center text-sm text-slate-400">No matching patient records.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-admin-table-section="family_links" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white">Family links <span class="ml-1 text-sm font-medium text-slate-400">({{ counts.family_links }})</span></h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[650px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">Owner Health ID</th><th class="px-4 py-3">Member Health ID</th><th class="px-4 py-3">Relationship</th><th class="px-4 py-3">Linked at</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for link in family_links %}
+              <tr data-search-row class="text-slate-200"><td class="px-4 py-3 font-mono text-emerald-300">{{ link.owner_health_id }}</td><td class="px-4 py-3 font-mono">{{ link.member_health_id }}</td><td class="px-4 py-3">{{ link.relationship }}</td><td class="whitespace-nowrap px-4 py-3">{{ link.linked_at }}</td></tr>
+            {% endfor %}
+            <tr data-empty-row {% if family_links %}hidden{% endif %}><td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No matching family links.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-admin-table-section="reports" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white">Medical reports <span class="ml-1 text-sm font-medium text-slate-400">({{ counts.reports }})</span></h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[800px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">Report ID</th><th class="px-4 py-3">Health ID</th><th class="px-4 py-3">Title</th><th class="px-4 py-3">Image</th><th class="px-4 py-3">AI summary</th><th class="px-4 py-3">Uploaded at</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for report in reports %}
+              <tr data-search-row class="align-top text-slate-200">
+                <td class="px-4 py-3 font-mono">{{ report.id }}</td><td class="whitespace-nowrap px-4 py-3 font-mono text-emerald-300">{{ report.health_id }}</td><td class="max-w-xs whitespace-normal px-4 py-3 font-semibold">{{ report.report_title }}</td><td class="px-4 py-3"><img src="{{ report.image_src }}" alt="{{ report.report_title }}" loading="lazy" class="h-16 w-20 rounded-lg bg-white object-cover" /></td><td class="max-w-md whitespace-pre-wrap px-4 py-3 text-xs leading-relaxed text-slate-300">{{ report.ai_summary or "—" }}</td><td class="whitespace-nowrap px-4 py-3">{{ report.uploaded_at }}</td>
+              </tr>
+            {% endfor %}
+            <tr data-empty-row {% if reports %}hidden{% endif %}><td colspan="6" class="px-4 py-6 text-center text-sm text-slate-400">No matching medical reports.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section data-admin-table-section="audit_logs" class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div class="border-b border-slate-800 px-4 py-4 sm:px-5">
+        <h2 class="text-lg font-bold text-white">Audit logs <span class="ml-1 text-sm font-medium text-slate-400">(latest 50 of {{ counts.audit_logs }})</span></h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[650px] text-left text-sm">
+          <thead class="bg-slate-950 text-xs uppercase tracking-wide text-slate-400"><tr>
+            <th class="px-4 py-3">Log ID</th><th class="px-4 py-3">Health ID</th><th class="px-4 py-3">Accessor role</th><th class="px-4 py-3">Accessed at</th>
+          </tr></thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for log in audit_logs %}
+              <tr data-search-row class="text-slate-200"><td class="px-4 py-3 font-mono">{{ log.id }}</td><td class="px-4 py-3 font-mono text-emerald-300">{{ log.health_id }}</td><td class="max-w-xl whitespace-normal px-4 py-3">{{ log.accessor_role }}</td><td class="whitespace-nowrap px-4 py-3">{{ log.accessed_at }}</td></tr>
+            {% endfor %}
+            <tr data-empty-row {% if audit_logs %}hidden{% endif %}><td colspan="4" class="px-4 py-6 text-center text-sm text-slate-400">No matching audit logs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const filterButtons = Array.from(document.querySelectorAll("[data-admin-filter]"));
+      const sections = Array.from(document.querySelectorAll("[data-admin-table-section]"));
+      const searchInput = document.getElementById("adminSearch");
+      let activeFilter = "all";
+
+      const refreshTables = () => {
+        const searchTerm = (searchInput.value || "").trim().toLowerCase();
+        sections.forEach((section) => {
+          const sectionKey = section.dataset.adminTableSection;
+          section.classList.toggle("hidden", activeFilter !== "all" && activeFilter !== sectionKey);
+          const rows = Array.from(section.querySelectorAll("tr[data-search-row]"));
+          let visibleRows = 0;
+          rows.forEach((row) => {
+            const matches = row.textContent.toLowerCase().includes(searchTerm);
+            row.hidden = !matches;
+            if (matches) visibleRows += 1;
+          });
+          const emptyRow = section.querySelector("[data-empty-row]");
+          if (emptyRow) emptyRow.hidden = visibleRows > 0;
+        });
+      };
+
+      filterButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeFilter = button.dataset.adminFilter;
+          filterButtons.forEach((item) => {
+            const selected = item === button;
+            item.setAttribute("aria-pressed", String(selected));
+            item.classList.toggle("bg-sky-700", selected);
+            item.classList.toggle("text-white", selected);
+            item.classList.toggle("bg-slate-800", !selected);
+            item.classList.toggle("text-slate-200", !selected);
+          });
+          refreshTables();
+        });
+      });
+      searchInput.addEventListener("input", refreshTables);
+      refreshTables();
+    })();
+  </script>
+</body>
+</html>

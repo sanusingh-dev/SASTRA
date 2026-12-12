@@ -444,6 +444,87 @@
         </div>
       </section>
 
+      <section id="familyHealthCircle" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+        <div>
+          <h3 class="text-lg font-bold text-white" data-en="👨‍👩‍👧‍👦 Family Health Circle" data-hi="👨‍👩‍👧‍👦 परिवार स्वास्थ्य समूह">👨‍👩‍👧‍👦 Family Health Circle</h3>
+          <p class="mt-1 text-sm text-slate-400" data-en="Manage a family member's vault only after they confirm access with their Health ID and PIN." data-hi="परिवार के सदस्य की हेल्थ ID और PIN से अनुमति मिलने के बाद ही उनका वॉल्ट प्रबंधित करें।">Manage a family member's vault only after they confirm access with their Health ID and PIN.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 space-y-3">
+            {% if family_members %}
+              {% for member in family_members %}
+                <article class="rounded-xl border border-slate-700 bg-slate-950 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h4 class="text-base font-bold text-white break-words">{{ member['full_name'] }}</h4>
+                      <span class="rounded-full bg-sky-950 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                        <span
+                          data-en="{{ member['relationship'] }}"
+                          data-hi="{% if member.get('is_account_owner') %}मुख्य खाता{% elif member['relationship'] == 'Parent/Guardian' %}माता-पिता/अभिभावक{% elif member['relationship'] == 'Child' %}बच्चा{% elif member['relationship'] == 'Spouse' %}जीवनसाथी{% elif member['relationship'] == 'Sibling' %}भाई/बहन{% else %}अन्य{% endif %}"
+                        >{{ member['relationship'] }}</span>
+                      </span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-300">
+                      <span data-en="Blood group:" data-hi="रक्त समूह:">Blood group:</span>
+                      <strong>{{ member['blood_group'] }}</strong>
+                      <span class="mx-1 text-slate-500">·</span>
+                      <span class="font-mono">{{ member['health_id'] }}</span>
+                    </p>
+                    <p class="mt-1 text-xs text-slate-400 break-words">
+                      <span data-en="Allergies:" data-hi="एलर्जी:">Allergies:</span>
+                      {{ member['allergies'] or "None reported" }}
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 flex-wrap gap-2">
+                    {% if member['health_id'] != patient['health_id'] %}
+                      <form method="POST" action="{{ url_for('switch_family_vault', member_id=member['health_id']) }}">
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600 transition" data-en="Switch Vault" data-hi="वॉल्ट बदलें">Switch Vault</button>
+                      </form>
+                    {% else %}
+                      <span class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300" data-en="Current Vault" data-hi="वर्तमान वॉल्ट">Current Vault</span>
+                    {% endif %}
+                    <a href="{{ url_for('emergency_view', health_id=member['health_id']) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-red-700/70 bg-red-950/60 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-900/70 transition" data-en="Emergency QR" data-hi="आपातकालीन QR">Emergency QR</a>
+                  </div>
+                </article>
+              {% endfor %}
+            {% else %}
+              <p class="rounded-xl border border-dashed border-slate-700 bg-slate-950 p-5 text-sm text-slate-400" data-en="No family members linked yet. Link a member using their Health ID and PIN." data-hi="अभी कोई परिवार सदस्य लिंक नहीं है। सदस्य की हेल्थ ID और PIN से लिंक करें।">No family members linked yet. Link a member using their Health ID and PIN.</p>
+            {% endif %}
+          </div>
+
+          <form method="POST" action="{{ url_for('link_family_member') }}" class="lg:col-span-5 rounded-xl border border-slate-700 bg-slate-950 p-4 space-y-3">
+            <h4 class="text-sm font-bold text-white" data-en="Link a family member" data-hi="परिवार के सदस्य को लिंक करें">Link a family member</h4>
+            <div>
+              <label for="familyMemberHealthId" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Member Health ID" data-hi="सदस्य की हेल्थ ID">Member Health ID</label>
+              <input id="familyMemberHealthId" name="member_health_id" type="text" required pattern="MEDI-[0-9]{4}" maxlength="9" placeholder="MEDI-4829" autocomplete="off" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm font-mono uppercase text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="familyMemberPin" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Member PIN" data-hi="सदस्य का PIN">Member PIN</label>
+              <div class="relative">
+                <input id="familyMemberPin" name="member_pin" type="password" required autocomplete="off" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 pr-12 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                <button class="password-toggle absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-r-lg" type="button" aria-label="Show PIN" aria-pressed="false">
+                  <svg class="password-eye-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                  <svg class="password-eye-closed hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.25 0 9.75 6 9.75 6s-3.5 6-9.75 6c-1.1 0-2.1-.2-3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="familyRelationship" class="mb-1 block text-xs font-semibold text-slate-300" data-en="Relationship" data-hi="रिश्ता">Relationship</label>
+              <select id="familyRelationship" name="relationship" required class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                <option value="" selected disabled data-en="Choose relationship" data-hi="रिश्ता चुनें">Choose relationship</option>
+                <option value="Parent/Guardian" data-en="Parent / Guardian" data-hi="माता-पिता / अभिभावक">Parent / Guardian</option>
+                <option value="Child" data-en="Child" data-hi="बच्चा">Child</option>
+                <option value="Spouse" data-en="Spouse" data-hi="जीवनसाथी">Spouse</option>
+                <option value="Sibling" data-en="Sibling" data-hi="भाई / बहन">Sibling</option>
+                <option value="Other" data-en="Other" data-hi="अन्य">Other</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 transition" data-en="Verify &amp; Link Member" data-hi="पुष्टि करें और सदस्य लिंक करें">Verify &amp; Link Member</button>
+          </form>
+        </div>
+      </section>
+
       <form method="POST" action="{{ url_for('regenerate_patient_pin') }}" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-end gap-3">
         <div class="flex-1">
           <label for="newPatientPin" class="block text-xs font-semibold text-slate-300 mb-1.5" data-en="New PIN" data-hi="नया PIN">New PIN</label>
